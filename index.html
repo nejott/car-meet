@@ -11,7 +11,7 @@
         <div class ="form-box active" id="login-form">
             <form action="">
                 <h2> Login</h2>
-                <input type="email" name="email" placeholder="Email" required>
+                <input type="email" name="email" placeholder="E-mail" required>
                 <input type="password" name="password" placeholder="Password" required>
                 <button type="submit" name="login">Login</button>
                 <p>Don't have an account? <a href="#" onclick="showForm('register-form')">Register</a></p>
@@ -22,8 +22,11 @@
             <form action="">
                 <h2> Register</h2>
                 <input type="text" name="name" placeholder="Name" required>
-                <input type="email" name="email" placeholder="Email" required>
-                <input type="password" name="password" placeholder="Password" required>
+                <input type="email" name="email" placeholder="E-mail" required>
+                <div class="password-group">
+                    <input id="register-password" type="password" name="register-password" placeholder="Password" required>
+                    <span id="toggle">Show</span>
+                </div>
                 <select name="role" required>
                     <option value="">--Select Role--</option>
                     <option value="user">User</option>

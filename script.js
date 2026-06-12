@@ -7,3 +7,16 @@ function showForm(formId) {
     // Show the selected form
     document.getElementById(formId).classList.add('active');
 }
+
+const password = document.getElementById("register-password");
+const toggle = document.getElementById("toggle");
+
+toggle.addEventListener("click", function() {
+    if (password.type === "password") {
+        password.type = "text";
+        toggle.textContent = "Hide";
+    } else {
+        password.type = "password";
+        toggle.textContent = "Show";
+    }
+});
