@@ -1,0 +1,51 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>NGEBUT - Login</title>
+    <link rel="stylesheet" href="login.css">
+</head>
+<body>
+    <!-- NAVIGATION BAR -->
+    <nav class="navbar">
+        <a href="home-page.html" class="nav-logo-link">NGEBUT</a>
+    </nav>
+
+    <!-- LOGO -->
+    <div class="logo-box">
+        <img src="car logo.jpg" class="ngebut-logo">
+    </div>
+
+    <div class="container">
+        <div class="form-box active" id="login-form">
+            <form action="">
+                <h2>Login</h2>
+                <input type="email" name="email" placeholder="E-mail" required>
+                <div class="password-group">
+                    <input id="login-password" type="password" name="login-password" placeholder="Password" required>
+                    <span id="toggle">Show</span>
+                </div>
+                <button type="submit" name="login">Login</button>
+                <p>Don't have an account? <a href="#" onclick="showForm('register-form')">Register</a></p>
+            </form>
+        </div>
+
+        <div class="form-box" id="register-form">
+            <form action="">
+                <h2>Register</h2>
+                <input type="text" name="name" placeholder="Name" required>
+                <input type="email" name="email" placeholder="E-mail" required>
+                <div class="password-group">
+                    <input id="register-password" type="password" name="register-password" placeholder="Password" required>
+                    <span id="toggle">Show</span>
+                </div>
+                <button type="submit" name="register">Register</button>
+                <p>Already have an account? <a href="#" onclick="showForm('login-form')">Login</a></p>
+            </form>
+        </div>
+    </div>
+
+    <script src="script.js"></script>
+</body>
+</html>
