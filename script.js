@@ -8,15 +8,31 @@ function showForm(formId) {
     document.getElementById(formId).classList.add('active');
 }
 
-const password = document.getElementById("register-password");
-const toggle = document.getElementById("toggle");
+// Handle password toggle for login form
+const loginPassword = document.getElementById("login-password");
+const toggleButtons = document.querySelectorAll("#toggle");
 
-toggle.addEventListener("click", function() {
-    if (password.type === "password") {
-        password.type = "text";
-        toggle.textContent = "Hide";
-    } else {
-        password.type = "password";
-        toggle.textContent = "Show";
-    }
-});
+if (loginPassword) {
+    toggleButtons.forEach((toggle, index) => {
+        toggle.addEventListener("click", function() {
+            let passwordField;
+            
+            // Determine which password field to toggle
+            if (index === 0 && loginPassword) {
+                passwordField = loginPassword;
+            } else {
+                passwordField = document.getElementById("register-password");
+            }
+            
+            if (passwordField) {
+                if (passwordField.type === "password") {
+                    passwordField.type = "text";
+                    toggle.textContent = "Hide";
+                } else {
+                    passwordField.type = "password";
+                    toggle.textContent = "Show";
+                }
+            }
+        });
+    });
+}
