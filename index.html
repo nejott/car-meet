@@ -8,33 +8,38 @@
 </head>
 <body>
     <div class="container">
-        <div class ="form-box active" id="login-form">
-            <form action="">
-                <h2> Login</h2>
-                <input type="email" name="email" placeholder="E-mail" required>
-                <input type="password" name="password" placeholder="Password" required>
+        <div class="form-box active" id="login-form">
+            <form>
+                <h2>Login</h2>
+                <label class="visually-hidden" for="login-email">E-mail</label>
+                <input id="login-email" type="email" name="email" placeholder="E-mail" autocomplete="email" required>
+                <label class="visually-hidden" for="login-password">Password</label>
+                <input id="login-password" type="password" name="password" placeholder="Password" autocomplete="current-password" required>
                 <button type="submit" name="login">Login</button>
-                <p>Don't have an account? <a href="#" onclick="showForm('register-form')">Register</a></p>
+                <p class="form-message" role="status" aria-live="polite"></p>
+                <p>Don't have an account? <a href="#" data-target="register-form">Register</a></p>
             </form>
         </div>
 
-        <div class ="form-box" id="register-form">
-            <form action="">
-                <h2> Register</h2>
-                <input type="text" name="name" placeholder="Name" required>
-                <input type="email" name="email" placeholder="E-mail" required>
+        <div class="form-box" id="register-form">
+            <form>
+                <h2>Register</h2>
+                <label class="visually-hidden" for="register-name">Name</label>
+                <input id="register-name" type="text" name="name" placeholder="Name" autocomplete="name" required>
+                <label class="visually-hidden" for="register-email">E-mail</label>
+                <input id="register-email" type="email" name="email" placeholder="E-mail" autocomplete="email" required>
                 <div class="password-group">
-                    <input id="register-password" type="password" name="register-password" placeholder="Password" required>
-                    <span id="toggle">Show</span>
+                    <label class="visually-hidden" for="register-password">Password</label>
+                    <input id="register-password" type="password" name="register-password" placeholder="Password" autocomplete="new-password" required>
+                    <button type="button" id="toggle" aria-label="Show password" aria-controls="register-password">Show</button>
                 </div>
-                <select name="role" required>
-                    <option value="">--Select Role--</option>
-                    <option value="user">User</option>
-                    <option value="admin">Admin</option>
-                </select>
                 <button type="submit" name="register">Register</button>
-                <p>Already have an account? <a href="#" onclick="showForm('login-form')">Login</a></p>
+                <p class="form-message" role="status" aria-live="polite"></p>
+                <p>Already have an account? <a href="#" data-target="login-form">Login</a></p>
             </form>
         </div>
+    </div>
 
-        <script src="script.js"></script>
+    <script src="script.js"></script>
+</body>
+</html>
