@@ -3,18 +3,31 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>CarMeets - Find & Join Car Meets Near You</title>
-    <link rel="stylesheet" href="styles.css">
+    <title>NGEBUT - Login</title>
+    <link rel="stylesheet" href="login.css">
 </head>
 <body>
+    <!-- NAVIGATION BAR -->
+    <nav class="navbar">
+        <a href="home-page.html" class="nav-logo-link">NGEBUT</a>
+    </nav>
+
+    <!-- LOGO -->
+    <div class="logo-box">
+        <img src="car logo.jpg" class="ngebut-logo" alt="NGEBUT logo">
+    </div>
+
     <div class="container">
         <div class="form-box active" id="login-form">
             <form>
                 <h2>Login</h2>
                 <label class="visually-hidden" for="login-email">E-mail</label>
                 <input id="login-email" type="email" name="email" placeholder="E-mail" autocomplete="email" required>
-                <label class="visually-hidden" for="login-password">Password</label>
-                <input id="login-password" type="password" name="password" placeholder="Password" autocomplete="current-password" required>
+                <div class="password-group">
+                    <label class="visually-hidden" for="login-password">Password</label>
+                    <input id="login-password" type="password" name="login-password" placeholder="Password" autocomplete="current-password" required>
+                    <button type="button" class="toggle-password" data-for="login-password" aria-label="Show password">Show</button>
+                </div>
                 <button type="submit" name="login">Login</button>
                 <p class="form-message" role="status" aria-live="polite"></p>
                 <p>Don't have an account? <a href="#" data-target="register-form">Register</a></p>
@@ -31,7 +44,7 @@
                 <div class="password-group">
                     <label class="visually-hidden" for="register-password">Password</label>
                     <input id="register-password" type="password" name="register-password" placeholder="Password" autocomplete="new-password" required>
-                    <button type="button" id="toggle" aria-label="Show password" aria-controls="register-password">Show</button>
+                    <button type="button" class="toggle-password" data-for="register-password" aria-label="Show password">Show</button>
                 </div>
                 <button type="submit" name="register">Register</button>
                 <p class="form-message" role="status" aria-live="polite"></p>

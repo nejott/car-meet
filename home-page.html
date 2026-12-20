@@ -1,0 +1,235 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>NGEBUT - Car Meets</title>
+    <link rel="stylesheet" href="home-page.css">
+</head>
+<body>
+    <!-- NAVIGATION BAR -->
+    <nav class="navbar">
+        <div class="nav-logo">NGEBUT</div>
+        <a href="login.html" class="login-btn">Login</a>
+    </nav>
+
+    <!-- HOME PAGE -->
+    <div class="home-page">
+        <!-- Animated Background Elements -->
+        <div class="background-animation">
+            <div class="shape shape-1"></div>
+            <div class="shape shape-2"></div>
+            <div class="shape shape-4"></div>
+            <div class="speed-line line-1"></div>
+            <div class="speed-line line-2"></div>
+            <div class="speed-line line-3"></div>
+            <div class="glow-orb orb-1"></div>
+            <div class="glow-orb orb-2"></div>
+        </div>
+
+        <!-- Panels Container -->
+        <div class="panels-container">
+            <!-- Panel 1 -->
+            <div class="panel" onclick="showDetails(0)">
+                <div class="panel-content">
+                    <div class="panel-emoji">🏎️</div>
+                    <div class="panel-title">JDM Sunset Meet</div>
+                    <div class="panel-type">JDM</div>
+                    <div class="panel-attending">👥 12 attending</div>
+                </div>
+            </div>
+
+            <!-- Panel 2 -->
+            <div class="panel" onclick="showDetails(1)">
+                <div class="panel-content">
+                    <div class="panel-emoji">🚗</div>
+                    <div class="panel-title">Euro Cars & Coffee</div>
+                    <div class="panel-type">Euro</div>
+                    <div class="panel-attending">👥 24 attending</div>
+                </div>
+            </div>
+
+            <!-- Panel 3 -->
+            <div class="panel" onclick="showDetails(2)">
+                <div class="panel-content">
+                    <div class="panel-emoji">🏁</div>
+                    <div class="panel-title">Sunday Cruise</div>
+                    <div class="panel-type">All Cars</div>
+                    <div class="panel-attending">👥 8 attending</div>
+                </div>
+            </div>
+
+            <!-- Panel 4 -->
+            <div class="panel" onclick="showDetails(3)">
+                <div class="panel-content">
+                    <div class="panel-emoji">💨</div>
+                    <div class="panel-title">Racing Night</div>
+                    <div class="panel-type">Muscle</div>
+                    <div class="panel-attending">👥 15 attending</div>
+                </div>
+            </div>
+
+            <!-- Panel 5 -->
+            <div class="panel" onclick="showDetails(4)">
+                <div class="panel-content">
+                    <div class="panel-emoji">✨</div>
+                    <div class="panel-title">Exotic Car Show</div>
+                    <div class="panel-type">Exotic</div>
+                    <div class="panel-attending">👥 32 attending</div>
+                </div>
+            </div>
+
+            <!-- Panel 6 -->
+            <div class="panel" onclick="showDetails(5)">
+                <div class="panel-content">
+                    <div class="panel-emoji">🌙</div>
+                    <div class="panel-title">Night Rally</div>
+                    <div class="panel-type">All Cars</div>
+                    <div class="panel-attending">👥 20 attending</div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- MODAL -->
+    <div class="modal-overlay" id="modalOverlay">
+        <div class="modal">
+            <div class="modal-header">
+                <div class="modal-title-section">
+                    <h2 id="modalTitle">Event Title</h2>
+                    <div class="modal-type-badge" id="modalType">Type</div>
+                </div>
+                <button class="close-btn" onclick="closeModal()">×</button>
+            </div>
+
+            <div class="modal-details">
+                <div class="detail-item">
+                    <div class="detail-icon">📍</div>
+                    <div class="detail-content">
+                        <div class="detail-label">Location</div>
+                        <div class="detail-text" id="modalLocation">Location here</div>
+                    </div>
+                </div>
+
+                <div class="detail-item">
+                    <div class="detail-icon">📅</div>
+                    <div class="detail-content">
+                        <div class="detail-label">Date & Time</div>
+                        <div class="detail-text" id="modalDateTime">Date and time here</div>
+                    </div>
+                </div>
+
+                <div class="detail-item">
+                    <div class="detail-icon">⏱️</div>
+                    <div class="detail-content">
+                        <div class="detail-label">Duration</div>
+                        <div class="detail-text" id="modalDuration">Duration here</div>
+                    </div>
+                </div>
+
+                <div class="detail-item">
+                    <div class="detail-icon">📝</div>
+                    <div class="detail-content">
+                        <div class="detail-label">Description</div>
+                        <div class="detail-text" id="modalDescription">Description here</div>
+                    </div>
+                </div>
+            </div>
+
+            <div class="attendees-section">
+                <div class="attendees-title">Attendees</div>
+                <div class="attendee-avatars" id="attendeeAvatars">
+                    <div class="attendee-avatar">JD</div>
+                    <div class="attendee-avatar">MK</div>
+                    <div class="attendee-avatar">AL</div>
+                </div>
+            </div>
+
+            <button class="join-btn" onclick="joinEvent()">Join This Meet</button>
+        </div>
+    </div>
+
+    <script src="script.js"></script>
+    <script>
+        const events = [
+            {
+                title: "JDM Sunset Meet",
+                type: "JDM",
+                location: "Riverside Park",
+                dateTime: "Tomorrow, 6:00 PM",
+                duration: "2 hours",
+                description: "Join us for a chill sunset meet with JDM enthusiasts. Bring your clean ride and good vibes!"
+            },
+            {
+                title: "Euro Cars & Coffee",
+                type: "Euro",
+                location: "Downtown Parking Garage",
+                dateTime: "Saturday, 9:00 AM",
+                duration: "3 hours",
+                description: "Monthly gathering for European car owners. Coffee and pastries provided. All Euro makes welcome!"
+            },
+            {
+                title: "Sunday Cruise",
+                type: "All Cars",
+                location: "Highway 1 Scenic Route",
+                dateTime: "Sunday, 10:00 AM",
+                duration: "4 hours",
+                description: "Scenic coastal cruise followed by lunch at the pier. All cars welcome, drive responsibly!"
+            },
+            {
+                title: "Racing Night",
+                type: "Muscle",
+                location: "Circuit Track",
+                dateTime: "Friday, 7:00 PM",
+                duration: "3 hours",
+                description: "High-octane racing event for muscle car enthusiasts. Safety gear required!"
+            },
+            {
+                title: "Exotic Car Show",
+                type: "Exotic",
+                location: "Downtown Convention Center",
+                dateTime: "Saturday, 10:00 AM",
+                duration: "6 hours",
+                description: "Showcase of the finest exotic and luxury vehicles. Photography and networking event!"
+            },
+            {
+                title: "Night Rally",
+                type: "All Cars",
+                location: "Mountain Roads",
+                dateTime: "Friday, 9:00 PM",
+                duration: "2 hours",
+                description: "Thrilling night drive through scenic mountain roads. Follow the lead car through twists and turns!"
+            }
+        ];
+
+        function showDetails(index) {
+            const event = events[index];
+            document.getElementById('modalTitle').textContent = event.title;
+            document.getElementById('modalType').textContent = event.type;
+            document.getElementById('modalLocation').textContent = event.location;
+            document.getElementById('modalDateTime').textContent = event.dateTime;
+            document.getElementById('modalDuration').textContent = event.duration;
+            document.getElementById('modalDescription').textContent = event.description;
+            
+            document.getElementById('modalOverlay').classList.add('active');
+        }
+
+        function closeModal() {
+            document.getElementById('modalOverlay').classList.remove('active');
+        }
+
+        function joinEvent() {
+            alert("You've joined the event! See you there! 🚗");
+            closeModal();
+        }
+
+        // Close modal when clicking outside
+        window.onclick = function(event) {
+            const modal = document.getElementById('modalOverlay');
+            if (event.target === modal) {
+                closeModal();
+            }
+        }
+    </script>
+</body>
+</html>

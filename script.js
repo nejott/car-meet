@@ -1,3 +1,6 @@
+// Shared by login.html and home-page.html, so every part checks
+// that its elements exist before using them.
+
 function showForm(formId) {
     // Hide all form boxes
     document.querySelectorAll('.form-box').forEach(box => {
@@ -21,21 +24,21 @@ document.querySelectorAll('.form-box form').forEach(form => {
     form.addEventListener('submit', function (e) {
         e.preventDefault();
         const message = form.querySelector('.form-message');
-        message.textContent = 'Accounts are not available yet. Check back soon!';
+        if (message) {
+            message.textContent = 'Accounts are not available yet. Check back soon!';
+        }
     });
 });
 
-const password = document.getElementById("register-password");
-const toggle = document.getElementById("toggle");
+// Show/Hide buttons: each one names its password field in data-for
+document.querySelectorAll('.toggle-password').forEach(toggle => {
+    const passwordField = document.getElementById(toggle.dataset.for);
+    if (!passwordField) return;
 
-toggle.addEventListener("click", function () {
-    if (password.type === "password") {
-        password.type = "text";
-        toggle.textContent = "Hide";
-        toggle.setAttribute("aria-label", "Hide password");
-    } else {
-        password.type = "password";
-        toggle.textContent = "Show";
-        toggle.setAttribute("aria-label", "Show password");
-    }
+    toggle.addEventListener('click', function () {
+        const show = passwordField.type === 'password';
+        passwordField.type = show ? 'text' : 'password';
+        toggle.textContent = show ? 'Hide' : 'Show';
+        toggle.setAttribute('aria-label', show ? 'Hide password' : 'Show password');
+    });
 });
