@@ -1,8 +1,6 @@
 // Accounts with Firebase Authentication (email + password).
 // Loaded as a module by login.html and index.html.
-import { initializeApp } from "https://www.gstatic.com/firebasejs/13.5.1/firebase-app.js";
 import {
-    getAuth,
     onAuthStateChanged,
     signInWithEmailAndPassword,
     createUserWithEmailAndPassword,
@@ -10,10 +8,7 @@ import {
     sendPasswordResetEmail,
     signOut
 } from "https://www.gstatic.com/firebasejs/13.5.1/firebase-auth.js";
-import { firebaseConfig } from "./firebase-config.js";
-
-const isConfigured = !firebaseConfig.apiKey.startsWith("PASTE_");
-const auth = isConfigured ? getAuth(initializeApp(firebaseConfig)) : null;
+import { auth, isConfigured } from "./firebase-init.js";
 
 // ---------- Messages ----------
 

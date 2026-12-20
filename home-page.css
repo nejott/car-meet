@@ -104,11 +104,31 @@ body {
 /* ===== HOME PAGE ===== */
 .home-page {
     min-height: 100vh;
-    display: flex;
     background: linear-gradient(135deg, #0a0a15 0%, #1a0f2e 50%, #0f1a3e 100%);
     padding-top: 70px;
     position: relative;
     overflow: hidden;
+}
+
+.home-content {
+    position: relative;
+    z-index: 2;
+    max-width: 1100px;
+    margin: 0 auto;
+    padding: 40px 30px 60px;
+}
+
+.home-title {
+    font-size: 36px;
+    font-weight: 800;
+    text-transform: uppercase;
+    letter-spacing: 1px;
+    line-height: 1.2;
+}
+
+.home-subtitle {
+    color: rgba(255, 255, 255, 0.65);
+    margin: 6px 0 30px;
 }
 
 /* Animated Background */
@@ -239,66 +259,46 @@ body {
     75% { transform: translate(-30px, 30px) scale(1.1); }
 }
 
-/* ===== PANELS CONTAINER ===== */
-.panels-container {
-    display: flex;
-    gap: 10px;
-    overflow-x: auto;
-    overflow-y: hidden;
-    width: 100%;
-    height: 100%;
-    position: relative;
-    z-index: 2;
-    scroll-behavior: smooth;
+/* ===== EVENT CARDS GRID ===== */
+.event-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(260px, 1fr));
+    gap: 20px;
 }
 
-.panels-container::-webkit-scrollbar {
-    height: 8px;
-}
-
-.panels-container::-webkit-scrollbar-track {
-    background: rgba(255, 46, 46, 0.1);
-}
-
-.panels-container::-webkit-scrollbar-thumb {
-    background: rgba(255, 46, 46, 0.3);
-    border-radius: 4px;
-}
-
-.panels-container::-webkit-scrollbar-thumb:hover {
-    background: rgba(255, 46, 46, 0.5);
-}
-
-/* ===== CAR MEET PANELS ===== */
-.panel {
-    margin-top: 20px;
-    min-width: 200px;
-    width: 200px;
-    height: 800px;
+.event-card {
+    font: inherit;
+    color: #fff;
+    text-align: center;
     background: rgba(26, 26, 46, 0.6);
-    border-right: 2px solid rgba(255, 46, 46, 0.2);
-    border-left: 2px solid rgba(255, 46, 46, 0.1);
-    border-top: 2px solid rgba(255, 46, 46, 0.1);
-    border-bottom: 2px solid rgba(255, 46, 46, 0.1);
+    border: 1px solid rgba(255, 46, 46, 0.2);
     border-radius: 12px;
     backdrop-filter: blur(10px);
+    padding: 28px 20px 24px;
     display: flex;
     flex-direction: column;
     align-items: center;
-    justify-content: center;
+    gap: 10px;
     cursor: pointer;
     transition: all 0.3s ease;
     position: relative;
     overflow: hidden;
 }
 
-.panel:hover {
+.event-card:hover,
+.event-card:focus-visible {
     background: rgba(26, 26, 46, 0.9);
-    border-left-color: rgba(255, 46, 46, 0.3);
-    transform: translateX(-5px);
+    border-color: rgba(255, 46, 46, 0.5);
+    transform: translateY(-4px);
+    box-shadow: 0 10px 30px rgba(255, 46, 46, 0.15);
 }
 
-.panel::before {
+.event-card:focus-visible {
+    outline: 2px solid #ff2e2e;
+    outline-offset: 3px;
+}
+
+.event-card::before {
     content: '';
     position: absolute;
     top: 0;
@@ -310,33 +310,24 @@ body {
     transition: opacity 0.3s ease;
 }
 
-.panel:hover::before {
+.event-card:hover::before,
+.event-card:focus-visible::before {
     opacity: 1;
 }
 
-.panel-content {
-    text-align: center;
-    padding: 20px;
-    display: flex;
-    flex-direction: column;
-    align-items: center;
-    gap: 12px;
-}
-
-.panel-emoji {
+.event-emoji {
     font-size: 48px;
     line-height: 1;
+    margin-bottom: 4px;
 }
 
-.panel-title {
-    font-size: 14px;
+.event-title {
+    font-size: 18px;
     font-weight: 600;
-    color: #fff;
     line-height: 1.3;
-    word-wrap: break-word;
 }
 
-.panel-type {
+.event-type {
     font-size: 11px;
     padding: 4px 8px;
     border-radius: 4px;
@@ -347,28 +338,41 @@ body {
     letter-spacing: 0.5px;
 }
 
-.panel-attending {
-    font-size: 11px;
+.event-meta {
+    font-size: 14px;
+    color: rgba(255, 255, 255, 0.8);
+}
+
+.event-attending {
+    font-size: 13px;
     color: rgba(255, 255, 255, 0.6);
-    margin-top: 8px;
+    margin-top: 6px;
 }
 
-/* ===== MODAL / DETAILS VIEW ===== */
-.modal-overlay {
-    position: fixed;
-    top: 0;
-    left: 0;
-    right: 0;
-    bottom: 0;
+.event-joined {
+    font-size: 13px;
+    font-weight: 600;
+    color: #7dffa8;
+}
+
+/* ===== EVENT DETAILS POPUP ===== */
+.event-dialog {
+    width: 90%;
+    max-width: 500px;
+    max-height: none;
+    margin: auto;
+    padding: 0;
+    border: none;
+    background: transparent;
+    color: #fff;
+    overflow: visible;
+}
+
+.event-dialog::backdrop {
     background: rgba(0, 0, 0, 0.8);
-    display: none;
-    align-items: center;
-    justify-content: center;
-    z-index: 200;
 }
 
-.modal-overlay.active {
-    display: flex;
+.event-dialog[open] {
     animation: fadeIn 0.3s ease;
 }
 
@@ -381,17 +385,30 @@ body {
     }
 }
 
+/* Header and Join button stay put; only the middle scrolls */
 .modal {
     background: linear-gradient(135deg, #1a1a2e 0%, #2d1b4e 100%);
     border: 1px solid rgba(255, 46, 46, 0.3);
     border-radius: 15px;
-    padding: 40px;
-    max-width: 500px;
-    width: 90%;
-    max-height: 80vh;
-    overflow-y: auto;
+    width: 100%;
+    max-height: 85vh;
+    display: flex;
+    flex-direction: column;
+    overflow: hidden;
     animation: slideUp 0.3s ease;
     box-shadow: 0 20px 60px rgba(255, 46, 46, 0.2);
+}
+
+.modal-body {
+    flex: 1 1 auto;
+    min-height: 0;
+    overflow-y: auto;
+    padding: 0 30px;
+}
+
+.modal-footer {
+    padding: 16px 30px 24px;
+    border-top: 1px solid rgba(255, 46, 46, 0.15);
 }
 
 @keyframes slideUp {
@@ -409,7 +426,8 @@ body {
     display: flex;
     justify-content: space-between;
     align-items: flex-start;
-    margin-bottom: 25px;
+    padding: 30px 30px 0;
+    margin-bottom: 20px;
 }
 
 .modal-title-section h2 {
@@ -525,12 +543,36 @@ body {
     border: 2px solid rgba(255, 46, 46, 0.3);
 }
 
+.attendee-avatar.is-you {
+    border-color: #fff;
+}
+
+.attendee-more {
+    background: rgba(255, 255, 255, 0.15);
+}
+
+.attendees-empty {
+    font-size: 14px;
+    color: rgba(255, 255, 255, 0.6);
+}
+
+.join-message {
+    font-size: 14px;
+    text-align: center;
+    color: #7dffa8;
+    margin-bottom: 10px;
+}
+
+.join-message:empty {
+    display: none;
+}
+
 .join-btn {
     width: 100%;
     padding: 14px 30px;
     background: linear-gradient(135deg, #ff2e2e 0%, #cc0000 100%);
     color: #fff;
-    border: none;
+    border: 1px solid transparent;
     border-radius: 8px;
     font-size: 16px;
     font-weight: 600;
@@ -538,7 +580,6 @@ body {
     transition: all 0.3s ease;
     text-transform: uppercase;
     letter-spacing: 0.5px;
-    margin-top: 20px;
 }
 
 .join-btn:hover {
@@ -548,6 +589,26 @@ body {
 
 .join-btn:active {
     transform: translateY(0);
+}
+
+/* "Leave this meet": outlined instead of solid red */
+.join-btn.is-leave {
+    background: transparent;
+    border-color: #ff2e2e;
+    color: #ff2e2e;
+}
+
+.join-btn:disabled {
+    opacity: 0.6;
+    cursor: not-allowed;
+    transform: none;
+    box-shadow: none;
+}
+
+.join-btn:focus-visible,
+.close-btn:focus-visible {
+    outline: 2px solid #fff;
+    outline-offset: 2px;
 }
 
 /* ===== RESPONSIVE ===== */
@@ -567,21 +628,8 @@ body {
         font-size: 12px;
     }
 
-    .panel {
-        min-width: 160px;
-        width: 160px;
-    }
-
-    .panel-emoji {
-        font-size: 40px;
-    }
-
-    .panel-title {
-        font-size: 12px;
-    }
-
-    .modal {
-        padding: 30px;
+    .home-title {
+        font-size: 28px;
     }
 
     .modal-title-section h2 {
@@ -605,26 +653,32 @@ body {
         font-size: 11px;
     }
 
-    .panel {
-        min-width: 140px;
-        width: 140px;
+    .home-content {
+        padding: 25px 15px 40px;
     }
 
-    .panel-emoji {
-        font-size: 36px;
+    .home-title {
+        font-size: 24px;
     }
 
-    .panel-content {
-        padding: 15px;
+    .home-subtitle {
+        margin-bottom: 20px;
     }
 
-    .panel-title {
-        font-size: 11px;
+    .event-dialog {
+        width: 95%;
     }
 
-    .modal {
-        padding: 20px;
-        max-width: 95%;
+    .modal-header {
+        padding: 20px 20px 0;
+    }
+
+    .modal-body {
+        padding: 0 20px;
+    }
+
+    .modal-footer {
+        padding: 14px 20px 18px;
     }
 
     .modal-title-section h2 {
