@@ -1,4 +1,4 @@
-// Shared by login.html and home-page.html, so every part checks
+// Shared by login.html and index.html (home page), so every part checks
 // that its elements exist before using them.
 
 function showForm(formId) {
