@@ -7,16 +7,16 @@
     font-family: "Saira", sans-serif;
 }
 
+/* The page scrolls when the form is taller than the screen (e.g. a phone held sideways) */
 body {
     display: flex;
     flex-direction: column;
-    justify-content: center;
-    align-items: center;
     min-height: 100vh;
+    padding: 100px 15px 40px; /* room for the fixed nav bar */
     background: linear-gradient(135deg, #0f0f1e 0%, #1a1a2e 50%, #16213e 100%);
     color: #fff;
     position: relative;
-    overflow: hidden;
+    overflow-x: hidden;
 }
 
 /* Animated background elements */
@@ -95,41 +95,13 @@ body::before {
     box-shadow: 0 5px 15px rgba(255, 46, 46, 0.4);
 }
 
-/* NGEBUT Logo */
-.logo-box {
-    position: fixed;
-    top: 80px;
-    left: 50%;
-    transform: translateX(-50%);
-    z-index: 10;
-}
-
-.ngebut-logo {
-    max-width: 150px;
-    height: auto;
-    border: 2px solid #ff2e2e;
-    border-radius: 8px;
-    padding: 8px;
-    background: rgba(255, 46, 46, 0.1);
-    box-shadow: 0 0 20px rgba(255, 46, 46, 0.3);
-    animation: glow 2s ease-in-out infinite;
-}
-
-@keyframes glow {
-    0%, 100% { 
-        box-shadow: 0 0 20px rgba(255, 46, 46, 0.3);
-    }
-    50% { 
-        box-shadow: 0 0 30px rgba(255, 46, 46, 0.6);
-    }
-}
-
+/* margin: auto centres the form, without cutting it off when the screen is short */
 .container {
-    margin: 0 15px;
+    margin: auto;
+    width: 100%;
+    max-width: 420px;
     position: relative;
     z-index: 2;
-    margin-top: 120px;
-    max-width: 420px;
 }
 
 .form-box {
@@ -170,13 +142,19 @@ h2 {
     letter-spacing: 1px;
 }
 
-.form-box::after {
+/* Short red line under the heading */
+h2::after {
     content: '';
     display: block;
     width: 60px;
     height: 2px;
     background: linear-gradient(90deg, transparent, #ff2e2e, transparent);
-    margin: 15px auto 25px;
+    margin: 12px auto 0;
+}
+
+.form-intro {
+    margin: 14px 0 22px;
+    color: rgba(255, 255, 255, 0.65);
 }
 
 input, select {
@@ -367,14 +345,6 @@ p a:hover::after {
         font-size: 12px;
     }
 
-    .logo-box {
-        top: 75px;
-    }
-
-    .container {
-        margin-top: 100px;
-    }
-
     .form-box {
         padding: 30px 20px;
         max-width: 100%;
@@ -406,17 +376,12 @@ p a:hover::after {
         font-size: 11px;
     }
 
-    .logo-box {
-        top: 70px;
-    }
-
-    .container {
-        margin-top: 90px;
+    body {
+        padding: 90px 10px 30px;
     }
 
     .form-box {
         padding: 25px 15px;
-        margin: 0 10px;
     }
 
     h2 {
