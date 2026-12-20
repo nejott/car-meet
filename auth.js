@@ -1,5 +1,5 @@
 // Accounts with Firebase Authentication (email + password).
-// Loaded as a module by login.html and index.html.
+// Loaded as a module by every page: runs the login page forms and the nav bar's profile menu.
 import {
     onAuthStateChanged,
     signInWithEmailAndPassword,
@@ -9,6 +9,7 @@ import {
     signOut
 } from "https://www.gstatic.com/firebasejs/13.5.1/firebase-auth.js";
 import { auth, isConfigured } from "./firebase-init.js";
+import { initials } from "./shared.js";
 
 // ---------- Messages ----------
 
@@ -25,10 +26,11 @@ const errorMessages = {
     "auth/too-many-requests": "Too many attempts. Wait a few minutes and try again.",
     "auth/network-request-failed": "No connection. Check your internet and try again.",
     "auth/operation-not-allowed": "E-mail sign-in isn't turned on in Firebase yet.",
-    "auth/unauthorized-domain": "This website's address isn't allowed in Firebase yet."
+    "auth/unauthorized-domain": "This website's address isn't allowed in Firebase yet.",
+    "auth/requires-recent-login": "For your security, log out and log back in, then try again."
 };
 
-function friendlyError(error) {
+export function friendlyError(error) {
     return errorMessages[error.code] || "Something went wrong. Please try again.";
 }
 
@@ -119,22 +121,49 @@ if (loginForm && registerForm) {
     }
 }
 
-// ---------- Navigation bar (home page) ----------
+// ---------- Navigation bar: Login button or profile menu ----------
 
-const loginButton = document.querySelector(".navbar .login-btn");
+const loginButton = document.getElementById("nav-login");
 const userBox = document.getElementById("nav-user");
+const profileButton = document.getElementById("profile-btn");
+const dropdown = document.getElementById("profile-dropdown");
+
+// Show the signed-in user's name and initials in the nav (settings.js calls this after a name change)
+export function refreshNav(user = auth && auth.currentUser) {
+    if (!loginButton || !userBox) return;
+    loginButton.hidden = Boolean(user);
+    userBox.hidden = !user;
+    if (!user) return;
+    const name = user.displayName || "Member";
+    document.getElementById("nav-avatar").textContent = initials(name);
+    document.getElementById("nav-user-name").textContent = name;
+    document.getElementById("dropdown-name").textContent = name;
+    document.getElementById("dropdown-email").textContent = user.email || "";
+}
+
+function setDropdown(open) {
+    dropdown.hidden = !open;
+    profileButton.setAttribute("aria-expanded", String(open));
+}
 
 if (auth && loginButton && userBox) {
-    const userName = document.getElementById("nav-user-name");
-    const logoutButton = document.getElementById("logout-btn");
+    onAuthStateChanged(auth, user => refreshNav(user));
 
-    onAuthStateChanged(auth, user => {
-        loginButton.hidden = Boolean(user);
-        userBox.hidden = !user;
-        if (user) {
-            userName.textContent = "Hi, " + (user.displayName || user.email);
+    profileButton.addEventListener("click", () => setDropdown(dropdown.hidden));
+
+    // Close on a click outside the menu, or on Escape
+    document.addEventListener("click", e => {
+        if (!dropdown.hidden && !userBox.contains(e.target)) setDropdown(false);
+    });
+    document.addEventListener("keydown", e => {
+        if (e.key === "Escape" && !dropdown.hidden) {
+            setDropdown(false);
+            profileButton.focus();
         }
     });
 
-    logoutButton.addEventListener("click", () => signOut(auth));
+    document.getElementById("logout-btn").addEventListener("click", async () => {
+        await signOut(auth);
+        window.location.href = "index.html";
+    });
 }

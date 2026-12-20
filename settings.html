@@ -1,0 +1,91 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>NGEBUT - Settings</title>
+    <link rel="stylesheet" href="home-page.css">
+</head>
+<body>
+    <!-- NAVIGATION BAR -->
+    <nav class="navbar">
+        <a href="index.html" class="nav-logo-link">NGEBUT</a>
+        <a href="login.html" class="login-btn" id="nav-login">Login</a>
+        <div class="profile-menu" id="nav-user" hidden>
+            <button type="button" class="profile-btn" id="profile-btn" aria-expanded="false" aria-controls="profile-dropdown">
+                <span class="profile-avatar" id="nav-avatar" aria-hidden="true"></span>
+                <span class="profile-name" id="nav-user-name"></span>
+                <span class="profile-caret" aria-hidden="true">▾</span>
+            </button>
+            <div class="profile-dropdown" id="profile-dropdown" hidden>
+                <div class="dropdown-header">
+                    <span class="dropdown-name" id="dropdown-name"></span>
+                    <span class="dropdown-email" id="dropdown-email"></span>
+                </div>
+                <a href="profile.html" class="dropdown-item">👤 My profile</a>
+                <a href="settings.html" class="dropdown-item" aria-current="page">⚙️ Settings</a>
+                <button type="button" class="dropdown-item dropdown-logout" id="logout-btn">↪ Log out</button>
+            </div>
+        </div>
+    </nav>
+
+    <main class="home-page">
+        <section class="home-content page-narrow">
+            <h1 class="home-title">Settings</h1>
+
+            <!-- DISPLAY NAME -->
+            <form class="settings-card" id="name-form" novalidate>
+                <h2 class="section-title">Display name</h2>
+                <p class="settings-help">Shown in the top bar, on meets you host and in attendee lists.</p>
+                <label class="field">
+                    <span class="field-label">Name</span>
+                    <input id="display-name" maxlength="50" autocomplete="name" required>
+                </label>
+                <p class="join-message" role="status" aria-live="polite"></p>
+                <button type="submit" class="create-btn">Save name</button>
+            </form>
+
+            <!-- PASSWORD -->
+            <form class="settings-card" id="password-form" novalidate>
+                <h2 class="section-title">Change password</h2>
+                <label class="field">
+                    <span class="field-label">Current password</span>
+                    <input type="password" id="current-password" autocomplete="current-password" required>
+                </label>
+                <label class="field">
+                    <span class="field-label">New password</span>
+                    <input type="password" id="new-password" autocomplete="new-password" minlength="6" required>
+                </label>
+                <label class="field">
+                    <span class="field-label">Repeat new password</span>
+                    <input type="password" id="confirm-password" autocomplete="new-password" minlength="6" required>
+                </label>
+                <p class="join-message" role="status" aria-live="polite"></p>
+                <button type="submit" class="create-btn">Change password</button>
+            </form>
+
+            <!-- DELETE ACCOUNT -->
+            <form class="settings-card danger-zone" id="delete-form" novalidate>
+                <h2 class="section-title">Delete account</h2>
+                <p class="settings-help">
+                    This permanently deletes your account, cancels every meet you host (for everyone who joined them)
+                    and removes you from meets you've joined. It can't be undone.
+                </p>
+                <label class="field">
+                    <span class="field-label">Your password</span>
+                    <input type="password" id="delete-password" autocomplete="current-password" required>
+                </label>
+                <label class="checkbox-field">
+                    <input type="checkbox" id="delete-confirm">
+                    <span>I understand my account and my meets will be deleted for good.</span>
+                </label>
+                <p class="join-message" role="status" aria-live="polite"></p>
+                <button type="submit" class="danger-btn">Delete my account</button>
+            </form>
+        </section>
+    </main>
+
+    <script type="module" src="auth.js"></script>
+    <script type="module" src="settings.js"></script>
+</body>
+</html>

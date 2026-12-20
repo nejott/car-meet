@@ -9,11 +9,23 @@
 <body>
     <!-- NAVIGATION BAR -->
     <nav class="navbar">
-        <div class="nav-logo">NGEBUT</div>
-        <a href="login.html" class="login-btn">Login</a>
-        <div class="nav-user" id="nav-user" hidden>
-            <span class="nav-user-name" id="nav-user-name"></span>
-            <button type="button" class="login-btn" id="logout-btn">Log out</button>
+        <a href="index.html" class="nav-logo-link">NGEBUT</a>
+        <a href="login.html" class="login-btn" id="nav-login">Login</a>
+        <div class="profile-menu" id="nav-user" hidden>
+            <button type="button" class="profile-btn" id="profile-btn" aria-expanded="false" aria-controls="profile-dropdown">
+                <span class="profile-avatar" id="nav-avatar" aria-hidden="true"></span>
+                <span class="profile-name" id="nav-user-name"></span>
+                <span class="profile-caret" aria-hidden="true">▾</span>
+            </button>
+            <div class="profile-dropdown" id="profile-dropdown" hidden>
+                <div class="dropdown-header">
+                    <span class="dropdown-name" id="dropdown-name"></span>
+                    <span class="dropdown-email" id="dropdown-email"></span>
+                </div>
+                <a href="profile.html" class="dropdown-item">👤 My profile</a>
+                <a href="settings.html" class="dropdown-item">⚙️ Settings</a>
+                <button type="button" class="dropdown-item dropdown-logout" id="logout-btn">↪ Log out</button>
+            </div>
         </div>
     </nav>
 
@@ -32,8 +44,13 @@
         </div>
 
         <section class="home-content">
-            <h1 class="home-title">Upcoming car meets</h1>
-            <p class="home-subtitle">Pick a meet to see the details and join.</p>
+            <div class="home-header">
+                <div>
+                    <h1 class="home-title">Upcoming car meets</h1>
+                    <p class="home-subtitle">Pick a meet to see the details and join, or create your own.</p>
+                </div>
+                <button type="button" class="create-btn" id="create-meet-btn">+ Create a meet</button>
+            </div>
 
             <!-- Cards are added by home.js -->
             <div class="event-grid" id="event-grid"></div>
@@ -43,10 +60,12 @@
     <!-- EVENT DETAILS POPUP -->
     <dialog class="event-dialog" id="event-dialog" aria-labelledby="modalTitle">
         <div class="modal">
+            <div class="modal-picture" id="modalPicture"></div>
             <div class="modal-header">
                 <div class="modal-title-section">
                     <h2 id="modalTitle">Event Title</h2>
                     <div class="modal-type-badge" id="modalType">Type</div>
+                    <p class="modal-host" id="modalHost"></p>
                 </div>
                 <button type="button" class="close-btn" id="close-dialog" aria-label="Close">×</button>
             </div>
@@ -57,7 +76,7 @@
                         <div class="detail-icon" aria-hidden="true">📍</div>
                         <div class="detail-content">
                             <div class="detail-label">Location</div>
-                            <div class="detail-text" id="modalLocation"></div>
+                            <a class="detail-text detail-link" id="modalLocation" target="_blank" rel="noopener noreferrer"></a>
                         </div>
                     </div>
 
@@ -95,8 +114,91 @@
             <div class="modal-footer">
                 <p class="join-message" id="join-message" role="status" aria-live="polite"></p>
                 <button type="button" class="join-btn" id="join-btn">Join this meet</button>
+                <div class="host-actions" id="host-actions" hidden>
+                    <button type="button" class="host-action" id="edit-meet-btn">✏️ Edit meet</button>
+                    <button type="button" class="host-action host-action-danger" id="cancel-meet-btn">Cancel this meet</button>
+                </div>
             </div>
         </div>
+    </dialog>
+
+    <!-- CREATE A MEET POPUP -->
+    <dialog class="event-dialog" id="create-dialog" aria-labelledby="createTitle">
+        <form class="modal" id="create-form" novalidate>
+            <div class="modal-header">
+                <div class="modal-title-section">
+                    <h2 id="createTitle">Create a meet</h2>
+                </div>
+                <button type="button" class="close-btn" id="close-create" aria-label="Close">×</button>
+            </div>
+
+            <div class="modal-body create-fields">
+                <div class="field">
+                    <span class="field-label">Photo <span class="field-optional">(optional)</span></span>
+                    <label class="photo-picker">
+                        <input type="file" accept="image/*" id="photo-input" class="photo-input">
+                        <img class="photo-preview" id="photo-preview" alt="Chosen photo" hidden>
+                        <span class="photo-picker-text" id="photo-picker-text">📷 Add a photo</span>
+                    </label>
+                    <button type="button" class="link-btn" id="photo-remove" hidden>Remove photo</button>
+                </div>
+
+                <label class="field">
+                    <span class="field-label">Name of the meet</span>
+                    <input name="title" maxlength="60" placeholder="e.g. Friday Night JDM Meet" required>
+                </label>
+
+                <label class="field">
+                    <span class="field-label">Type</span>
+                    <select name="type" required>
+                        <option value="All Cars">All Cars</option>
+                        <option value="Bikes">Bikes</option>
+                        <option value="JDM">JDM</option>
+                        <option value="Euro">Euro</option>
+                        <option value="Muscle">Muscle</option>
+                        <option value="Exotic">Exotic</option>
+                        <option value="Classic">Classic</option>
+                        <option value="Off-road">Off-road</option>
+                    </select>
+                </label>
+
+                <label class="field">
+                    <span class="field-label">Location</span>
+                    <input name="location" maxlength="100" placeholder="e.g. Riverside Park, north parking lot" required>
+                </label>
+
+                <div class="field-row">
+                    <label class="field">
+                        <span class="field-label">Date & time</span>
+                        <input type="datetime-local" name="startsAt" required>
+                    </label>
+
+                    <label class="field">
+                        <span class="field-label">Duration</span>
+                        <select name="durationHours">
+                            <option value="1">1 hour</option>
+                            <option value="2" selected>2 hours</option>
+                            <option value="3">3 hours</option>
+                            <option value="4">4 hours</option>
+                            <option value="5">5 hours</option>
+                            <option value="6">6 hours</option>
+                            <option value="8">8 hours</option>
+                            <option value="12">12 hours</option>
+                        </select>
+                    </label>
+                </div>
+
+                <label class="field">
+                    <span class="field-label">Description <span class="field-optional">(optional)</span></span>
+                    <textarea name="description" maxlength="1000" rows="4" placeholder="What should people bring, expect or know?"></textarea>
+                </label>
+            </div>
+
+            <div class="modal-footer">
+                <p class="join-message" id="create-message" role="status" aria-live="polite"></p>
+                <button type="submit" class="join-btn">Create meet</button>
+            </div>
+        </form>
     </dialog>
 
     <script src="script.js"></script>

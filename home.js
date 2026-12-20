@@ -1,192 +1,199 @@
-// Home page: event cards, details popup, and joining meets (saved in Firestore).
+// Home page: meets made by users, details popup, joining, and creating meets (all saved in Firestore).
+//
+// Firestore layout:
+//   meets/{meetId}                     one meet (title, type, location, startsAt, photo, ...)
+//   meets/{meetId}/attendees/{userId}  one document per person going
+// firestore.rules checks every write, so keep the two in step.
 import { onAuthStateChanged } from "https://www.gstatic.com/firebasejs/13.5.1/firebase-auth.js";
 import {
     collection,
     doc,
+    query,
+    where,
+    orderBy,
     onSnapshot,
     setDoc,
+    updateDoc,
     deleteDoc,
-    serverTimestamp
+    deleteField,
+    writeBatch,
+    serverTimestamp,
+    Timestamp
 } from "https://www.gstatic.com/firebasejs/13.5.1/firebase-firestore.js";
 import { auth, db } from "./firebase-init.js";
-
-// The meets. Each id is used in Firestore, so if you add, rename or remove a meet,
-// change the list of ids in firestore.rules to match and republish the rules.
-const events = [
-    {
-        id: "jdm-sunset-meet",
-        emoji: "🏎️",
-        title: "JDM Sunset Meet",
-        type: "JDM",
-        location: "Riverside Park",
-        dateTime: "Tomorrow, 6:00 PM",
-        duration: "2 hours",
-        description: "Join us for a chill sunset meet with JDM enthusiasts. Bring your clean ride and good vibes!"
-    },
-    {
-        id: "euro-cars-coffee",
-        emoji: "🚗",
-        title: "Euro Cars & Coffee",
-        type: "Euro",
-        location: "Downtown Parking Garage",
-        dateTime: "Saturday, 9:00 AM",
-        duration: "3 hours",
-        description: "Monthly gathering for European car owners. Coffee and pastries provided. All Euro makes welcome!"
-    },
-    {
-        id: "sunday-cruise",
-        emoji: "🏁",
-        title: "Sunday Cruise",
-        type: "All Cars",
-        location: "Highway 1 Scenic Route",
-        dateTime: "Sunday, 10:00 AM",
-        duration: "4 hours",
-        description: "Scenic coastal cruise followed by lunch at the pier. All cars welcome, drive responsibly!"
-    },
-    {
-        id: "racing-night",
-        emoji: "💨",
-        title: "Racing Night",
-        type: "Muscle",
-        location: "Circuit Track",
-        dateTime: "Friday, 7:00 PM",
-        duration: "3 hours",
-        description: "High-octane racing event for muscle car enthusiasts. Safety gear required!"
-    },
-    {
-        id: "exotic-car-show",
-        emoji: "✨",
-        title: "Exotic Car Show",
-        type: "Exotic",
-        location: "Downtown Convention Center",
-        dateTime: "Saturday, 10:00 AM",
-        duration: "6 hours",
-        description: "Showcase of the finest exotic and luxury vehicles. Photography and networking event!"
-    },
-    {
-        id: "night-rally",
-        emoji: "🌙",
-        title: "Night Rally",
-        type: "All Cars",
-        location: "Mountain Roads",
-        dateTime: "Friday, 9:00 PM",
-        duration: "2 hours",
-        description: "Thrilling night drive through scenic mountain roads. Follow the lead car through twists and turns!"
-    }
-];
+import {
+    MEET_TYPES,
+    MAX_DURATION_HOURS,
+    el,
+    initials,
+    formatWhen,
+    formatDuration,
+    meetFromDoc,
+    hasEnded,
+    meetPicture,
+    resizePhoto
+} from "./shared.js";
 
 const MAX_AVATARS = 12;
 
-const attendees = {};        // event id -> [{ uid, name, joinedAt }], filled in from Firestore
-let loadFailed = false;      // true if attendee lists couldn't be read
+let meets = [];              // upcoming meets, soonest first
+let meetsState = "loading";  // "loading" | "ready" | "error"
+const attendees = {};        // meet id -> [{ uid, name, joinedAt }]
+const attendeeListeners = {}; // meet id -> function that stops listening
+let attendeesFailed = false;
 let currentUser = null;
-let openEventId = null;      // event shown in the popup
-let saving = false;          // a join/leave is being saved
+let openMeetId = null;       // meet shown in the details popup
+let saving = false;          // a join/leave/cancel is being saved
+let pendingPhoto = null;     // photo in the create/edit form
+let photoChanged = false;    // the photo was added, changed or removed in the form
+let photoBusy = false;       // a photo is being shrunk
+let editingMeet = null;      // the meet being edited, or null when creating a new one
+
+// index.html#meet=ID opens that meet once it has loaded (used by the profile page)
+let meetToOpen = new URLSearchParams(location.hash.slice(1)).get("meet");
 
 const grid = document.getElementById("event-grid");
 const dialog = document.getElementById("event-dialog");
 const joinButton = document.getElementById("join-btn");
 const joinMessage = document.getElementById("join-message");
+const cancelMeetButton = document.getElementById("cancel-meet-btn");
+const editMeetButton = document.getElementById("edit-meet-btn");
+const hostActions = document.getElementById("host-actions");
+const createButton = document.getElementById("create-meet-btn");
+const createDialog = document.getElementById("create-dialog");
+const createForm = document.getElementById("create-form");
+const createMessage = document.getElementById("create-message");
+const createSubmit = createForm.querySelector('button[type="submit"]');
+const photoInput = document.getElementById("photo-input");
+const photoPreview = document.getElementById("photo-preview");
+const photoPickerText = document.getElementById("photo-picker-text");
+const photoRemove = document.getElementById("photo-remove");
 
 // ---------- Helpers ----------
 
-function el(tag, className, text) {
-    const node = document.createElement(tag);
-    if (className) node.className = className;
-    if (text !== undefined) node.textContent = text;
-    return node;
+function userName() {
+    return ((currentUser && currentUser.displayName) || "Member").trim().slice(0, 50) || "Member";
 }
 
-function initials(name) {
-    const words = name.trim().split(/\s+/).filter(Boolean);
-    if (words.length === 0) return "?";
-    const first = Array.from(words[0])[0];
-    const last = words.length > 1 ? Array.from(words[words.length - 1])[0] : (Array.from(words[0])[1] || "");
-    return (first + last).toUpperCase();
-}
-
-function countText(eventId) {
-    if (loadFailed) return "–";
-    const list = attendees[eventId];
+function countText(meetId) {
+    if (attendeesFailed) return "–";
+    const list = attendees[meetId];
     return list ? String(list.length) : "…";
 }
 
-function hasJoined(eventId) {
-    const list = attendees[eventId];
+function hasJoined(meetId) {
+    const list = attendees[meetId];
     return Boolean(currentUser && list && list.some(a => a.uid === currentUser.uid));
+}
+
+function isHost(meet) {
+    return Boolean(currentUser && meet && meet.createdBy === currentUser.uid);
+}
+
+// "2025-01-31T18:30" in local time, for datetime-local inputs
+function toLocalInputValue(date) {
+    const pad = n => String(n).padStart(2, "0");
+    return `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}T${pad(date.getHours())}:${pad(date.getMinutes())}`;
 }
 
 // ---------- Cards ----------
 
 function renderCards() {
     grid.replaceChildren();
-    events.forEach(event => {
+
+    if (meetsState === "loading") {
+        grid.append(el("p", "grid-status", "Loading meets…"));
+        return;
+    }
+    if (meetsState === "error") {
+        grid.append(el("p", "grid-status", "Couldn't load meets right now. Try refreshing the page."));
+        return;
+    }
+    if (meets.length === 0) {
+        const empty = el("div", "grid-empty");
+        const button = el("button", "create-btn", "+ Create a meet");
+        button.type = "button";
+        button.addEventListener("click", openCreateForm);
+        empty.append(
+            el("p", "grid-empty-title", "No upcoming meets yet"),
+            el("p", "grid-status", "Be the first: create a meet and others can join it."),
+            button
+        );
+        grid.append(empty);
+        return;
+    }
+
+    meets.forEach(meet => {
         const card = el("button", "event-card");
         card.type = "button";
-        card.dataset.id = event.id;
+        card.dataset.id = meet.id;
 
-        const emoji = el("span", "event-emoji", event.emoji);
-        emoji.setAttribute("aria-hidden", "true");
-
+        const body = el("span", "event-body");
         const attending = el("span", "event-attending");
-        attending.append("👥 ", el("span", "event-count", countText(event.id)), " attending");
+        attending.append("👥 ", el("span", "event-count", countText(meet.id)), " attending");
 
         const joined = el("span", "event-joined", "✓ You're going");
-        joined.hidden = !hasJoined(event.id);
+        joined.hidden = !hasJoined(meet.id);
 
-        card.append(
-            emoji,
-            el("span", "event-title", event.title),
-            el("span", "event-type", event.type),
-            el("span", "event-meta", "📅 " + event.dateTime),
-            el("span", "event-meta", "📍 " + event.location),
+        body.append(
+            el("span", "event-title", meet.title),
+            el("span", "event-type", meet.type),
+            el("span", "event-meta", "📅 " + formatWhen(meet.startsAt)),
+            el("span", "event-meta", "📍 " + meet.location),
+            el("span", "event-host", "Hosted by " + meet.creatorName),
             attending,
             joined
         );
 
-        card.addEventListener("click", () => openEvent(event.id));
+        card.append(meetPicture(meet, "event-picture"), body);
+        card.addEventListener("click", () => openMeet(meet.id));
         grid.append(card);
     });
 }
 
-function updateCard(eventId) {
-    const card = grid.querySelector(`[data-id="${eventId}"]`);
+function updateCard(meetId) {
+    const card = grid.querySelector(`[data-id="${CSS.escape(meetId)}"]`);
     if (!card) return;
-    card.querySelector(".event-count").textContent = countText(eventId);
-    card.querySelector(".event-joined").hidden = !hasJoined(eventId);
+    card.querySelector(".event-count").textContent = countText(meetId);
+    card.querySelector(".event-joined").hidden = !hasJoined(meetId);
 }
 
 function updateAllCards() {
-    events.forEach(event => updateCard(event.id));
+    meets.forEach(meet => updateCard(meet.id));
 }
 
-// ---------- Popup ----------
+// ---------- Details popup ----------
 
-function openEvent(eventId) {
-    openEventId = eventId;
+function openMeet(meetId) {
+    openMeetId = meetId;
     joinMessage.textContent = "";
     renderDialog();
     dialog.showModal();
 }
 
 function renderDialog() {
-    const event = events.find(e => e.id === openEventId);
-    if (!event) return;
+    const meet = meets.find(m => m.id === openMeetId);
+    if (!meet) return;
 
-    document.getElementById("modalTitle").textContent = event.title;
-    document.getElementById("modalType").textContent = event.type;
-    document.getElementById("modalLocation").textContent = event.location;
-    document.getElementById("modalDateTime").textContent = event.dateTime;
-    document.getElementById("modalDuration").textContent = event.duration;
-    document.getElementById("modalDescription").textContent = event.description;
+    document.getElementById("modalPicture").replaceChildren(meetPicture(meet, "modal-picture-img"));
+    document.getElementById("modalTitle").textContent = meet.title;
+    document.getElementById("modalType").textContent = meet.type;
+    document.getElementById("modalHost").textContent = "Hosted by " + meet.creatorName;
+    document.getElementById("modalDateTime").textContent = formatWhen(meet.startsAt);
+    document.getElementById("modalDuration").textContent = formatDuration(meet.durationHours);
+    document.getElementById("modalDescription").textContent = meet.description || "No description.";
+
+    const location = document.getElementById("modalLocation");
+    location.textContent = meet.location;
+    location.href = "https://www.google.com/maps/search/?api=1&query=" + encodeURIComponent(meet.location);
 
     // Attendees
-    const list = attendees[event.id];
+    const list = attendees[meet.id];
     const avatars = document.getElementById("attendeeAvatars");
     const title = document.getElementById("attendeesTitle");
     avatars.replaceChildren();
 
-    if (loadFailed) {
+    if (attendeesFailed) {
         title.textContent = "Attendees";
         avatars.append(el("p", "attendees-empty", "Couldn't load who's going right now."));
     } else if (!list) {
@@ -209,6 +216,9 @@ function renderDialog() {
         }
     }
 
+    hostActions.hidden = !isHost(meet);
+    cancelMeetButton.disabled = saving;
+    editMeetButton.disabled = saving;
     updateJoinButton();
 }
 
@@ -222,13 +232,13 @@ function updateJoinButton() {
     } else if (!currentUser) {
         joinButton.textContent = "Log in to join";
         joinButton.dataset.action = "login";
-    } else if (loadFailed) {
+    } else if (attendeesFailed) {
         joinButton.textContent = "Joining unavailable";
         joinButton.disabled = true;
-    } else if (!attendees[openEventId]) {
+    } else if (!attendees[openMeetId]) {
         joinButton.textContent = "Loading…";
         joinButton.disabled = true;
-    } else if (hasJoined(openEventId)) {
+    } else if (hasJoined(openMeetId)) {
         joinButton.textContent = "Leave this meet";
         joinButton.dataset.action = "leave";
         joinButton.classList.add("is-leave");
@@ -244,18 +254,17 @@ joinButton.addEventListener("click", async () => {
         window.location.href = "login.html";
         return;
     }
-    if (!currentUser || !openEventId || saving) return;
+    if (!currentUser || !openMeetId || saving) return;
 
-    const eventId = openEventId;
-    const ref = doc(db, "events", eventId, "attendees", currentUser.uid);
+    const meetId = openMeetId;
+    const ref = doc(db, "meets", meetId, "attendees", currentUser.uid);
     saving = true;
     joinMessage.textContent = "";
-    updateJoinButton();
+    renderDialog();
 
     try {
         if (action === "join") {
-            const name = (currentUser.displayName || "Member").trim().slice(0, 50) || "Member";
-            await setDoc(ref, { name, joinedAt: serverTimestamp() });
+            await setDoc(ref, { name: userName(), joinedAt: serverTimestamp() });
             joinMessage.textContent = "You're in! See you there 🚗";
         } else if (action === "leave") {
             await deleteDoc(ref);
@@ -266,58 +275,320 @@ joinButton.addEventListener("click", async () => {
         joinMessage.textContent = "Couldn't save that. Please try again.";
     } finally {
         saving = false;
-        if (openEventId === eventId) renderDialog();
+        if (openMeetId === meetId) renderDialog();
+    }
+});
+
+// Host only: delete the meet and everyone's sign-ups for it
+cancelMeetButton.addEventListener("click", async () => {
+    const meet = meets.find(m => m.id === openMeetId);
+    if (!meet || !isHost(meet) || saving) return;
+    if (!confirm(`Cancel "${meet.title}"? It will be removed for everyone.`)) return;
+
+    saving = true;
+    renderDialog();
+    try {
+        const batch = writeBatch(db);
+        (attendees[meet.id] || []).forEach(person => {
+            batch.delete(doc(db, "meets", meet.id, "attendees", person.uid));
+        });
+        batch.delete(doc(db, "meets", meet.id));
+        await batch.commit();
+        dialog.close();
+    } catch (error) {
+        console.error(error);
+        joinMessage.textContent = "Couldn't cancel the meet. Please try again.";
+    } finally {
+        saving = false;
+        if (openMeetId) renderDialog();
     }
 });
 
 document.getElementById("close-dialog").addEventListener("click", () => dialog.close());
-
-// Click on the dark area around the popup closes it
 dialog.addEventListener("click", e => {
-    if (e.target === dialog) dialog.close();
+    if (e.target === dialog) dialog.close(); // click on the dark area around the popup
+});
+dialog.addEventListener("close", () => {
+    openMeetId = null;
 });
 
-dialog.addEventListener("close", () => {
-    openEventId = null;
+// ---------- Create or edit a meet (one form for both) ----------
+
+function setPhoto(dataUrl) {
+    pendingPhoto = dataUrl;
+    photoPreview.hidden = !dataUrl;
+    photoRemove.hidden = !dataUrl;
+    if (dataUrl) {
+        photoPreview.src = dataUrl;
+        photoPickerText.textContent = "📷 Change photo";
+    } else {
+        photoPreview.removeAttribute("src");
+        photoPickerText.textContent = "📷 Add a photo";
+        photoInput.value = "";
+    }
+}
+
+// meet: the meet to edit, or nothing to create a new one
+function openMeetForm(meet = null) {
+    if (!currentUser) {
+        window.location.href = "login.html";
+        return;
+    }
+    editingMeet = meet;
+    createForm.reset();
+    createMessage.textContent = "";
+    createMessage.classList.remove("error");
+    photoChanged = false;
+
+    const f = createForm.elements;
+    const now = new Date();
+    f.startsAt.max = toLocalInputValue(new Date(now.getTime() + 365 * 24 * 3600 * 1000));
+
+    if (meet) {
+        f.title.value = meet.title;
+        f.type.value = meet.type;
+        f.location.value = meet.location;
+        f.startsAt.value = toLocalInputValue(meet.startsAt);
+        f.durationHours.value = String(meet.durationHours);
+        f.description.value = meet.description;
+        // A meet that has already started keeps its time unless the host picks a new one
+        f.startsAt.min = meet.startsAt < now ? "" : toLocalInputValue(now);
+        setPhoto(meet.photo);
+        document.getElementById("createTitle").textContent = "Edit meet";
+        createSubmit.textContent = "Save changes";
+    } else {
+        f.startsAt.min = toLocalInputValue(now);
+        setPhoto(null);
+        document.getElementById("createTitle").textContent = "Create a meet";
+        createSubmit.textContent = "Create meet";
+    }
+
+    createDialog.showModal();
+}
+
+function openCreateForm() {
+    openMeetForm(null);
+}
+
+function showCreateError(text) {
+    createMessage.textContent = text;
+    createMessage.classList.add("error");
+}
+
+photoInput.addEventListener("change", async () => {
+    const file = photoInput.files[0];
+    if (!file) return;
+    photoBusy = true;
+    createSubmit.disabled = true;
+    createMessage.textContent = "";
+    photoPickerText.textContent = "Preparing photo…";
+    try {
+        setPhoto(await resizePhoto(file));
+        photoChanged = true;
+    } catch (error) {
+        console.error(error);
+        setPhoto(pendingPhoto); // keep the photo that was there before
+        showCreateError(error.message === "not-an-image"
+            ? "That file isn't a picture. Pick a JPG or PNG photo."
+            : "Couldn't use that photo. Try a different one.");
+    } finally {
+        photoBusy = false;
+        createSubmit.disabled = false;
+    }
+});
+
+photoRemove.addEventListener("click", () => {
+    setPhoto(null);
+    photoChanged = true;
+});
+
+// Host only: open the form filled in with this meet
+editMeetButton.addEventListener("click", () => {
+    const meet = meets.find(m => m.id === openMeetId);
+    if (!meet || !isHost(meet)) return;
+    dialog.close();
+    openMeetForm(meet);
+});
+
+createButton.addEventListener("click", openCreateForm);
+document.getElementById("close-create").addEventListener("click", () => createDialog.close());
+createDialog.addEventListener("click", e => {
+    if (e.target === createDialog) createDialog.close();
+});
+createDialog.addEventListener("close", () => {
+    editingMeet = null;
+});
+
+createForm.addEventListener("submit", async e => {
+    e.preventDefault();
+    if (!currentUser || photoBusy) return;
+
+    const f = createForm.elements;
+    const title = f.title.value.trim();
+    const type = f.type.value;
+    const location = f.location.value.trim();
+    const startsAt = new Date(f.startsAt.value);
+    const durationHours = parseInt(f.durationHours.value, 10);
+    const description = f.description.value.trim();
+
+    // When editing, an unchanged date and time is kept as it was (even if the meet has started)
+    const meet = editingMeet;
+    const timeUnchanged = Boolean(meet) && f.startsAt.value === toLocalInputValue(meet.startsAt);
+
+    if (!title || !location) return showCreateError("Fill in the name and the location.");
+    if (!(type in MEET_TYPES)) return showCreateError("Pick a type of meet.");
+    if (isNaN(startsAt.getTime())) return showCreateError("Pick a date and time.");
+    if (!timeUnchanged && startsAt <= new Date()) return showCreateError("The date and time must be in the future.");
+    if (startsAt > new Date(Date.now() + 365 * 24 * 3600 * 1000)) return showCreateError("Meets can be at most a year ahead.");
+    if (!(durationHours >= 1 && durationHours <= MAX_DURATION_HOURS)) return showCreateError("Pick a duration.");
+
+    createSubmit.disabled = true;
+    createMessage.textContent = "";
+
+    if (meet) {
+        try {
+            const changes = {
+                title,
+                type,
+                location,
+                durationHours,
+                description
+            };
+            if (!timeUnchanged) changes.startsAt = Timestamp.fromDate(startsAt);
+            if (photoChanged) changes.photo = pendingPhoto || deleteField();
+
+            await updateDoc(doc(db, "meets", meet.id), changes);
+            createDialog.close();
+            if (meets.some(m => m.id === meet.id)) openMeet(meet.id);
+        } catch (error) {
+            console.error(error);
+            showCreateError("Couldn't save your changes. Please try again.");
+        } finally {
+            createSubmit.disabled = false;
+        }
+        return;
+    }
+
+    try {
+        // Save the meet and sign the host up for it in one go
+        const meetRef = doc(collection(db, "meets"));
+        const meetData = {
+            title,
+            type,
+            location,
+            startsAt: Timestamp.fromDate(startsAt),
+            durationHours,
+            description,
+            createdBy: currentUser.uid,
+            creatorName: userName(),
+            createdAt: serverTimestamp()
+        };
+        if (pendingPhoto) meetData.photo = pendingPhoto;
+
+        const batch = writeBatch(db);
+        batch.set(meetRef, meetData);
+        batch.set(doc(db, "meets", meetRef.id, "attendees", currentUser.uid), {
+            name: userName(),
+            joinedAt: serverTimestamp()
+        });
+        await batch.commit();
+        createDialog.close();
+        if (meets.some(m => m.id === meetRef.id)) openMeet(meetRef.id);
+    } catch (error) {
+        console.error(error);
+        showCreateError("Couldn't create the meet. Please try again.");
+    } finally {
+        createSubmit.disabled = false;
+    }
 });
 
 // ---------- Live data ----------
 
-renderCards();
+function listenToAttendees(meetId) {
+    attendeeListeners[meetId] = onSnapshot(
+        collection(db, "meets", meetId, "attendees"),
+        snapshot => {
+            attendees[meetId] = snapshot.docs
+                .map(d => {
+                    const data = d.data({ serverTimestamps: "estimate" });
+                    return {
+                        uid: d.id,
+                        name: typeof data.name === "string" && data.name ? data.name : "Member",
+                        joinedAt: data.joinedAt ? data.joinedAt.toMillis() : Date.now()
+                    };
+                })
+                .sort((a, b) => a.joinedAt - b.joinedAt);
+            updateCard(meetId);
+            if (openMeetId === meetId) renderDialog();
+        },
+        error => {
+            console.error(error);
+            attendeesFailed = true;
+            updateAllCards();
+            if (openMeetId) renderDialog();
+        }
+    );
+}
+
+function startListening() {
+    // Meets that started up to 12 hours ago may still be on; finished ones are filtered out below.
+    const cutoff = Timestamp.fromMillis(Date.now() - MAX_DURATION_HOURS * 3600 * 1000);
+    const upcoming = query(collection(db, "meets"), where("startsAt", ">=", cutoff), orderBy("startsAt"));
+
+    onSnapshot(
+        upcoming,
+        snapshot => {
+            meets = snapshot.docs.map(meetFromDoc).filter(meet => !hasEnded(meet));
+            meetsState = "ready";
+
+            // Follow attendees of meets on the list; stop following removed ones
+            const ids = new Set(meets.map(m => m.id));
+            Object.keys(attendeeListeners).forEach(id => {
+                if (!ids.has(id)) {
+                    attendeeListeners[id]();
+                    delete attendeeListeners[id];
+                    delete attendees[id];
+                }
+            });
+            meets.forEach(meet => {
+                if (!attendeeListeners[meet.id]) listenToAttendees(meet.id);
+            });
+
+            renderCards();
+            if (openMeetId) {
+                if (ids.has(openMeetId)) renderDialog();
+                else dialog.close(); // the meet was cancelled
+            }
+
+            // Opened from a link like index.html#meet=ID
+            if (meetToOpen) {
+                const id = meetToOpen;
+                meetToOpen = null;
+                history.replaceState(null, "", location.pathname + location.search);
+                if (ids.has(id)) openMeet(id);
+            }
+        },
+        error => {
+            console.error(error);
+            meetsState = "error";
+            renderCards();
+        }
+    );
+}
+
+// ---------- Start ----------
 
 if (db) {
-    events.forEach(event => {
-        onSnapshot(
-            collection(db, "events", event.id, "attendees"),
-            snapshot => {
-                attendees[event.id] = snapshot.docs
-                    .map(d => {
-                        const data = d.data({ serverTimestamps: "estimate" });
-                        return {
-                            uid: d.id,
-                            name: typeof data.name === "string" && data.name ? data.name : "Member",
-                            joinedAt: data.joinedAt ? data.joinedAt.toMillis() : Date.now()
-                        };
-                    })
-                    .sort((a, b) => a.joinedAt - b.joinedAt);
-                updateCard(event.id);
-                if (openEventId === event.id) renderDialog();
-            },
-            error => {
-                console.error(error);
-                loadFailed = true;
-                updateAllCards();
-                if (openEventId) renderDialog();
-            }
-        );
-    });
-
+    renderCards();
+    startListening();
     onAuthStateChanged(auth, user => {
         currentUser = user;
+        createButton.textContent = user ? "+ Create a meet" : "Log in to create a meet";
         updateAllCards();
-        if (openEventId) renderDialog();
+        if (openMeetId) renderDialog();
     });
 } else {
-    loadFailed = true;
-    updateAllCards();
+    meetsState = "error";
+    renderCards();
+    createButton.hidden = true;
 }

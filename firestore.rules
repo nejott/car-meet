@@ -6,31 +6,97 @@ rules_version = '2';
 service cloud.firestore {
   match /databases/{database}/documents {
 
-    // events/{eventId}/attendees/{userId}: one document per person going to a meet.
-    match /events/{eventId}/attendees/{userId} {
+    function signedIn() {
+      return request.auth != null;
+    }
 
-      // Anyone can see who's going (only a display name is stored).
+    function isText(value, minLength, maxLength) {
+      return value is string && value.size() >= minLength && value.size() <= maxLength;
+    }
+
+    // A meet photo: a JPEG shrunk in the browser, stored as a "data:" URL.
+    // The size limit matches MAX_PHOTO_CHARS in shared.js.
+    function isPhoto(value) {
+      return value is string
+        && value.size() <= 300000
+        && value.matches('data:image/jpeg;base64,[A-Za-z0-9+/]+=*');
+    }
+
+    // Every field of a meet, checked the same way when it's created and when it's edited.
+    // The list of types must match MEET_TYPES in shared.js and the Type options in index.html.
+    function isValidMeet(data) {
+      return data.keys().hasOnly(['title', 'type', 'location', 'startsAt', 'durationHours',
+                                  'description', 'createdBy', 'creatorName', 'createdAt', 'photo'])
+        && isText(data.title, 1, 60)
+        && data.type in ['JDM', 'Euro', 'Muscle', 'Exotic', 'Classic', 'Off-road', 'Bikes', 'All Cars']
+        && isText(data.location, 1, 100)
+        && data.startsAt is timestamp
+        && data.durationHours is int
+        && data.durationHours >= 1
+        && data.durationHours <= 12
+        && isText(data.description, 0, 1000)
+        && isText(data.creatorName, 1, 50)
+        && (!('photo' in data) || isPhoto(data.photo));
+    }
+
+    // A meet's start time must be in the future and at most about a year ahead.
+    function isFutureStart(startsAt) {
+      return startsAt > request.time && startsAt < request.time + duration.value(366, 'd');
+    }
+
+    // meets/{meetId}: a car meet created by a user.
+    match /meets/{meetId} {
+
+      // Anyone can see meets.
       allow read: if true;
 
-      // Signed-in users can add only themselves, to a real meet, with just a name and the server time.
-      allow create: if request.auth != null
-        && request.auth.uid == userId
-        && eventId in [
-          'jdm-sunset-meet',
-          'euro-cars-coffee',
-          'sunday-cruise',
-          'racing-night',
-          'exotic-car-show',
-          'night-rally'
-        ]
-        && request.resource.data.keys().hasOnly(['name', 'joinedAt'])
-        && request.resource.data.name is string
-        && request.resource.data.name.size() > 0
-        && request.resource.data.name.size() <= 50
-        && request.resource.data.joinedAt == request.time;
+      // Signed-in users can create a meet as themselves.
+      allow create: if signedIn()
+        && isValidMeet(request.resource.data)
+        && isFutureStart(request.resource.data.startsAt)
+        && request.resource.data.createdBy == request.auth.uid
+        && request.resource.data.createdAt == request.time;
 
-      // Users can remove only themselves.
-      allow delete: if request.auth != null && request.auth.uid == userId;
+      // The host can edit their meet (including the photo and the name shown as host),
+      // but not who created it or when. A changed start time must be in the future.
+      allow update: if signedIn()
+        && resource.data.createdBy == request.auth.uid
+        && isValidMeet(request.resource.data)
+        && request.resource.data.createdBy == resource.data.createdBy
+        && request.resource.data.createdAt == resource.data.createdAt
+        && (request.resource.data.startsAt == resource.data.startsAt
+            || isFutureStart(request.resource.data.startsAt));
+
+      // Only the host can delete (cancel) a meet.
+      allow delete: if signedIn() && resource.data.createdBy == request.auth.uid;
+
+      // meets/{meetId}/attendees/{userId}: one document per person going.
+      match /attendees/{userId} {
+
+        // Anyone can see who's going (only a display name is stored).
+        allow read: if true;
+
+        // Signed-in users can add only themselves, to a meet that exists.
+        // existsAfter also allows the host's own sign-up saved together with a new meet.
+        allow create: if signedIn()
+          && request.auth.uid == userId
+          && existsAfter(/databases/$(database)/documents/meets/$(meetId))
+          && request.resource.data.keys().hasOnly(['name', 'joinedAt'])
+          && isText(request.resource.data.name, 1, 50)
+          && request.resource.data.joinedAt == request.time;
+
+        // People can change only the name on their own sign-up.
+        allow update: if signedIn()
+          && request.auth.uid == userId
+          && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['name'])
+          && isText(request.resource.data.name, 1, 50);
+
+        // People can remove themselves (also used when deleting an account);
+        // the host can remove anyone (used when cancelling a meet).
+        allow delete: if signedIn()
+          && (request.auth.uid == userId
+              || get(/databases/$(database)/documents/meets/$(meetId)).data.createdBy == request.auth.uid);
+      }
     }
 
     // Everything else is locked.
