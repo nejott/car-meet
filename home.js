@@ -25,14 +25,16 @@ import {
     MEET_TYPES,
     MAX_DURATION_HOURS,
     el,
-    initials,
     formatWhen,
     formatDuration,
     meetFromDoc,
     hasEnded,
     meetPicture,
-    resizePhoto
+    resizePhoto,
+    avatarElement,
+    profileUrl
 } from "./shared.js";
+import { getProfile } from "./profiles.js";
 
 const MAX_AVATARS = 12;
 
@@ -48,6 +50,8 @@ let pendingPhoto = null;     // photo in the create/edit form
 let photoChanged = false;    // the photo was added, changed or removed in the form
 let photoBusy = false;       // a photo is being shrunk
 let editingMeet = null;      // the meet being edited, or null when creating a new one
+const profiles = {};         // uid -> public profile (or null), for attendee pictures
+const loadingProfiles = new Set();
 
 // index.html#meet=ID opens that meet once it has loaded (used by the profile page)
 let meetToOpen = new URLSearchParams(location.hash.slice(1)).get("meet");
@@ -88,6 +92,19 @@ function hasJoined(meetId) {
 
 function isHost(meet) {
     return Boolean(currentUser && meet && meet.createdBy === currentUser.uid);
+}
+
+// Fetch profiles we haven't loaded yet, then redraw the popup with their pictures
+function loadProfiles(uids) {
+    uids.forEach(uid => {
+        if (uid in profiles || loadingProfiles.has(uid)) return;
+        loadingProfiles.add(uid);
+        getProfile(uid).then(profile => {
+            profiles[uid] = profile;
+            loadingProfiles.delete(uid);
+            if (openMeetId) renderDialog();
+        });
+    });
 }
 
 // "2025-01-31T18:30" in local time, for datetime-local inputs
@@ -178,7 +195,9 @@ function renderDialog() {
     document.getElementById("modalPicture").replaceChildren(meetPicture(meet, "modal-picture-img"));
     document.getElementById("modalTitle").textContent = meet.title;
     document.getElementById("modalType").textContent = meet.type;
-    document.getElementById("modalHost").textContent = "Hosted by " + meet.creatorName;
+    const hostLink = el("a", "modal-host-link", meet.creatorName);
+    hostLink.href = profileUrl(meet.createdBy);
+    document.getElementById("modalHost").replaceChildren("Hosted by ", hostLink);
     document.getElementById("modalDateTime").textContent = formatWhen(meet.startsAt);
     document.getElementById("modalDuration").textContent = formatDuration(meet.durationHours);
     document.getElementById("modalDescription").textContent = meet.description || "No description.";
@@ -204,12 +223,20 @@ function renderDialog() {
         avatars.append(el("p", "attendees-empty", "No one yet. Be the first!"));
     } else {
         title.textContent = `Attendees (${list.length})`;
-        list.slice(0, MAX_AVATARS).forEach(person => {
-            const avatar = el("span", "attendee-avatar", initials(person.name));
-            avatar.title = person.name;
-            avatar.setAttribute("aria-label", person.name);
+        const shown = list.slice(0, MAX_AVATARS);
+        loadProfiles(shown.map(person => person.uid));
+        shown.forEach(person => {
+            // Each attendee links to their profile; their picture shows once it has loaded
+            const profile = profiles[person.uid];
+            const name = (profile && profile.name) || person.name;
+            const link = el("a", "attendee-link");
+            link.href = profileUrl(person.uid);
+            link.title = name;
+            link.setAttribute("aria-label", name);
+            const avatar = avatarElement({ name, photo: profile && profile.photo }, "attendee-avatar");
             if (currentUser && person.uid === currentUser.uid) avatar.classList.add("is-you");
-            avatars.append(avatar);
+            link.append(avatar);
+            avatars.append(link);
         });
         if (list.length > MAX_AVATARS) {
             avatars.append(el("span", "attendee-avatar attendee-more", "+" + (list.length - MAX_AVATARS)));

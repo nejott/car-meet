@@ -1,4 +1,4 @@
-// Helpers shared by home.js, profile.js and settings.js.
+// Helpers shared by the page scripts (home.js, profile.js, edit-profile.js, ...).
 
 // Meet types and their fallback icons. The same list is in firestore.rules and in the
 // Type options in index.html: change all three together.
@@ -19,6 +19,14 @@ export const MAX_DURATION_HOURS = 12;
 // firestore.rules allows at most 300,000 characters (about 220 KB), so keep these in step.
 export const PHOTO_PREFIX = "data:image/jpeg;base64,";
 export const MAX_PHOTO_CHARS = 300000;
+
+// Profile pictures: square, shrunk the same way. firestore.rules allows at most 60,000 characters.
+export const MAX_AVATAR_CHARS = 60000;
+export const MAX_BIO_CHARS = 300;
+
+export function isPhotoUrl(value) {
+    return typeof value === "string" && value.startsWith(PHOTO_PREFIX);
+}
 
 export function el(tag, className, text) {
     const node = document.createElement(tag);
@@ -48,7 +56,7 @@ export function formatDuration(hours) {
 // Turn a Firestore meet document into a plain object
 export function meetFromDoc(d) {
     const data = d.data({ serverTimestamps: "estimate" });
-    const photo = typeof data.photo === "string" && data.photo.startsWith(PHOTO_PREFIX) ? data.photo : null;
+    const photo = isPhotoUrl(data.photo) ? data.photo : null;
     return {
         id: d.id,
         title: data.title || "Untitled meet",
@@ -104,24 +112,61 @@ async function loadImage(file) {
     }
 }
 
+// Draw (part of) an image onto a canvas and return it as a JPEG data URL
+function toJpeg(image, source, width, height, quality) {
+    const canvas = document.createElement("canvas");
+    canvas.width = width;
+    canvas.height = height;
+    const ctx = canvas.getContext("2d");
+    ctx.fillStyle = "#1a1a2e"; // background for transparent images
+    ctx.fillRect(0, 0, width, height);
+    ctx.drawImage(image, source.x, source.y, source.w, source.h, 0, 0, width, height);
+    return canvas.toDataURL("image/jpeg", quality);
+}
+
 // Shrink a picked photo to a JPEG data URL small enough to save with the meet
 export async function resizePhoto(file) {
     if (!file.type.startsWith("image/")) throw new Error("not-an-image");
     const image = await loadImage(file);
-    const width = image.width;
-    const height = image.height;
+    const whole = { x: 0, y: 0, w: image.width, h: image.height };
 
     for (const [maxSide, quality] of [[1200, 0.75], [1000, 0.7], [800, 0.65], [640, 0.6], [480, 0.55]]) {
-        const scale = Math.min(1, maxSide / Math.max(width, height));
-        const canvas = document.createElement("canvas");
-        canvas.width = Math.round(width * scale);
-        canvas.height = Math.round(height * scale);
-        const ctx = canvas.getContext("2d");
-        ctx.fillStyle = "#1a1a2e"; // background for transparent images
-        ctx.fillRect(0, 0, canvas.width, canvas.height);
-        ctx.drawImage(image, 0, 0, canvas.width, canvas.height);
-        const dataUrl = canvas.toDataURL("image/jpeg", quality);
+        const scale = Math.min(1, maxSide / Math.max(image.width, image.height));
+        const dataUrl = toJpeg(image, whole, Math.round(image.width * scale), Math.round(image.height * scale), quality);
         if (dataUrl.length <= MAX_PHOTO_CHARS) return dataUrl;
     }
     throw new Error("too-big");
+}
+
+// Crop a picked photo to a centred square and shrink it for a profile picture
+export async function resizeAvatar(file) {
+    if (!file.type.startsWith("image/")) throw new Error("not-an-image");
+    const image = await loadImage(file);
+    const side = Math.min(image.width, image.height);
+    const square = { x: (image.width - side) / 2, y: (image.height - side) / 2, w: side, h: side };
+
+    for (const [size, quality] of [[320, 0.8], [256, 0.75], [200, 0.7], [160, 0.65]]) {
+        const target = Math.min(size, side);
+        const dataUrl = toJpeg(image, square, target, target, quality);
+        if (dataUrl.length <= MAX_AVATAR_CHARS) return dataUrl;
+    }
+    throw new Error("too-big");
+}
+
+// A round profile picture, or the person's initials when they have none
+export function avatarElement(profile, className) {
+    const name = (profile && profile.name) || "Member";
+    if (profile && isPhotoUrl(profile.photo)) {
+        const img = el("img", className + " has-photo");
+        img.src = profile.photo;
+        img.alt = "";
+        img.decoding = "async";
+        return img;
+    }
+    return el("span", className, initials(name));
+}
+
+// Address of someone's public profile page
+export function profileUrl(uid) {
+    return "profile.html?uid=" + encodeURIComponent(uid);
 }

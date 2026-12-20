@@ -1,0 +1,55 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>NGEBUT - Edit profile</title>
+    <link rel="stylesheet" href="home-page.css">
+</head>
+<body>
+    <nav class="navbar" id="navbar"><!-- filled in by auth.js --></nav>
+
+    <main class="home-page">
+        <section class="home-content page-narrow">
+            <div class="page-heading">
+                <h1 class="home-title">Edit profile</h1>
+                <a href="profile.html" class="secondary-btn">View my profile</a>
+            </div>
+            <p class="settings-help">This is what people see when they click on your name or picture.</p>
+
+            <form class="settings-card" id="profile-form" novalidate>
+                <div class="field">
+                    <span class="field-label">Profile picture</span>
+                    <div class="avatar-editor">
+                        <span class="avatar-preview" id="avatar-preview" aria-hidden="true"></span>
+                        <div class="avatar-editor-actions">
+                            <label class="secondary-btn avatar-pick">
+                                <input type="file" accept="image/*" id="avatar-input" class="photo-input">
+                                <span id="avatar-pick-text">Choose picture</span>
+                            </label>
+                            <button type="button" class="link-btn" id="avatar-remove" hidden>Remove picture</button>
+                        </div>
+                    </div>
+                </div>
+
+                <label class="field">
+                    <span class="field-label">Name</span>
+                    <input id="profile-name" maxlength="50" autocomplete="name" required>
+                </label>
+
+                <label class="field">
+                    <span class="field-label">Bio <span class="field-optional">(optional)</span></span>
+                    <textarea id="profile-bio" maxlength="300" rows="4" placeholder="Your ride, the meets you like, where you're based…"></textarea>
+                    <span class="field-counter" id="bio-counter">0 / 300</span>
+                </label>
+
+                <p class="join-message" role="status" aria-live="polite"></p>
+                <button type="submit" class="create-btn">Save profile</button>
+            </form>
+        </section>
+    </main>
+
+    <script type="module" src="auth.js"></script>
+    <script type="module" src="edit-profile.js"></script>
+</body>
+</html>

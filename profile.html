@@ -3,52 +3,37 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>NGEBUT - My profile</title>
+    <title>NGEBUT - Profile</title>
     <link rel="stylesheet" href="home-page.css">
 </head>
 <body>
-    <!-- NAVIGATION BAR -->
-    <nav class="navbar">
-        <a href="index.html" class="nav-logo-link">NGEBUT</a>
-        <a href="login.html" class="login-btn" id="nav-login">Login</a>
-        <div class="profile-menu" id="nav-user" hidden>
-            <button type="button" class="profile-btn" id="profile-btn" aria-expanded="false" aria-controls="profile-dropdown">
-                <span class="profile-avatar" id="nav-avatar" aria-hidden="true"></span>
-                <span class="profile-name" id="nav-user-name"></span>
-                <span class="profile-caret" aria-hidden="true">▾</span>
-            </button>
-            <div class="profile-dropdown" id="profile-dropdown" hidden>
-                <div class="dropdown-header">
-                    <span class="dropdown-name" id="dropdown-name"></span>
-                    <span class="dropdown-email" id="dropdown-email"></span>
-                </div>
-                <a href="profile.html" class="dropdown-item" aria-current="page">👤 My profile</a>
-                <a href="settings.html" class="dropdown-item">⚙️ Settings</a>
-                <button type="button" class="dropdown-item dropdown-logout" id="logout-btn">↪ Log out</button>
-            </div>
-        </div>
-    </nav>
+    <nav class="navbar" id="navbar"><!-- filled in by auth.js --></nav>
 
     <main class="home-page">
         <section class="home-content page-narrow">
+            <!-- profile.html shows your own profile; profile.html?uid=... shows someone else's -->
             <div class="profile-hero">
                 <span class="profile-hero-avatar" id="hero-avatar" aria-hidden="true"></span>
                 <div class="profile-hero-text">
                     <h1 class="profile-hero-name" id="hero-name">Loading…</h1>
-                    <p class="profile-hero-meta" id="hero-email"></p>
                     <p class="profile-hero-meta" id="hero-since"></p>
                 </div>
-                <a href="settings.html" class="secondary-btn">Edit profile</a>
+                <a href="edit-profile.html" class="secondary-btn" id="edit-profile-link" hidden>Edit profile</a>
             </div>
 
-            <section class="page-section">
-                <h2 class="section-title">Meets I'm hosting</h2>
+            <section class="page-section" id="bio-section" hidden>
+                <h2 class="section-title">About</h2>
+                <p class="profile-bio" id="hero-bio"></p>
+            </section>
+
+            <section class="page-section" id="hosting-section" hidden>
+                <h2 class="section-title" id="hosting-title">Meets hosted</h2>
                 <div class="meet-list" id="hosting-list">
                     <p class="grid-status">Loading…</p>
                 </div>
             </section>
 
-            <section class="page-section">
+            <section class="page-section" id="going-section" hidden>
                 <h2 class="section-title">Meets I've joined</h2>
                 <div class="meet-list" id="going-list">
                     <p class="grid-status">Loading…</p>

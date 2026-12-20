@@ -99,6 +99,42 @@ service cloud.firestore {
       }
     }
 
+    // A profile picture: a small square JPEG "data:" URL (MAX_AVATAR_CHARS in shared.js).
+    function isAvatar(value) {
+      return value is string
+        && value.size() <= 60000
+        && value.matches('data:image/jpeg;base64,[A-Za-z0-9+/]+=*');
+    }
+
+    function isValidProfile(data) {
+      return data.keys().hasOnly(['name', 'bio', 'photo', 'createdAt', 'updatedAt'])
+        && isText(data.name, 1, 50)
+        && isText(data.bio, 0, 300)
+        && (!('photo' in data) || isAvatar(data.photo))
+        && data.updatedAt == request.time;
+    }
+
+    // users/{userId}: a person's public profile (name, bio, picture).
+    match /users/{userId} {
+
+      // Anyone can see profiles.
+      allow read: if true;
+
+      // People can create and edit only their own profile. createdAt is set once and never changes.
+      allow create: if signedIn()
+        && request.auth.uid == userId
+        && isValidProfile(request.resource.data)
+        && request.resource.data.createdAt == request.time;
+
+      allow update: if signedIn()
+        && request.auth.uid == userId
+        && isValidProfile(request.resource.data)
+        && request.resource.data.createdAt == resource.data.createdAt;
+
+      // People can delete their own profile (used when deleting an account).
+      allow delete: if signedIn() && request.auth.uid == userId;
+    }
+
     // Everything else is locked.
   }
 }

@@ -9,7 +9,8 @@ import {
     signOut
 } from "https://www.gstatic.com/firebasejs/13.5.1/firebase-auth.js";
 import { auth, isConfigured } from "./firebase-init.js";
-import { initials } from "./shared.js";
+import { avatarElement } from "./shared.js";
+import { ensureOwnProfile } from "./profiles.js";
 
 // ---------- Messages ----------
 
@@ -96,6 +97,11 @@ if (loginForm && registerForm) {
             runWithButton(registerForm, async () => {
                 const { user } = await createUserWithEmailAndPassword(auth, email, password);
                 await updateProfile(user, { displayName: name });
+                try {
+                    await ensureOwnProfile(user); // the public profile others see
+                } catch (error) {
+                    console.error(error); // made later, when the nav loads
+                }
                 window.location.href = "index.html";
             }).finally(() => { busy = false; });
         });
@@ -122,32 +128,66 @@ if (loginForm && registerForm) {
 }
 
 // ---------- Navigation bar: Login button or profile menu ----------
+// Pages with <nav class="navbar" id="navbar"></nav> get the bar filled in here.
 
-const loginButton = document.getElementById("nav-login");
-const userBox = document.getElementById("nav-user");
-const profileButton = document.getElementById("profile-btn");
-const dropdown = document.getElementById("profile-dropdown");
+const NAV_HTML = `
+    <a href="index.html" class="nav-logo-link">NGEBUT</a>
+    <a href="login.html" class="login-btn" id="nav-login" hidden>Login</a>
+    <div class="profile-menu" id="nav-user" hidden>
+        <button type="button" class="profile-btn" id="profile-btn" aria-expanded="false" aria-controls="profile-dropdown">
+            <span class="profile-avatar" id="nav-avatar" aria-hidden="true"></span>
+            <span class="profile-name" id="nav-user-name"></span>
+            <span class="profile-caret" aria-hidden="true">▾</span>
+        </button>
+        <div class="profile-dropdown" id="profile-dropdown" hidden>
+            <div class="dropdown-header">
+                <span class="dropdown-name" id="dropdown-name"></span>
+                <span class="dropdown-email" id="dropdown-email"></span>
+            </div>
+            <a href="profile.html" class="dropdown-item">👤 My profile</a>
+            <a href="settings.html" class="dropdown-item">⚙️ Settings</a>
+            <button type="button" class="dropdown-item dropdown-logout" id="logout-btn">↪ Log out</button>
+        </div>
+    </div>`;
 
-// Show the signed-in user's name and initials in the nav (settings.js calls this after a name change)
-export function refreshNav(user = auth && auth.currentUser) {
-    if (!loginButton || !userBox) return;
-    loginButton.hidden = Boolean(user);
-    userBox.hidden = !user;
+const navbar = document.getElementById("navbar");
+
+export async function logOut() {
+    await signOut(auth);
+    window.location.href = "index.html";
+}
+
+// Show the signed-in user's picture and name in the nav.
+// edit-profile.js calls this with the new profile after saving.
+export function refreshNav(user, profile) {
+    if (!navbar) return;
+    document.getElementById("nav-login").hidden = Boolean(user);
+    document.getElementById("nav-user").hidden = !user;
     if (!user) return;
-    const name = user.displayName || "Member";
-    document.getElementById("nav-avatar").textContent = initials(name);
+    const name = (profile && profile.name) || user.displayName || "Member";
+    document.getElementById("nav-avatar").replaceChildren(avatarElement({ name, photo: profile && profile.photo }, "nav-avatar-inner"));
     document.getElementById("nav-user-name").textContent = name;
     document.getElementById("dropdown-name").textContent = name;
     document.getElementById("dropdown-email").textContent = user.email || "";
 }
 
-function setDropdown(open) {
-    dropdown.hidden = !open;
-    profileButton.setAttribute("aria-expanded", String(open));
-}
+if (navbar) {
+    navbar.innerHTML = NAV_HTML;
 
-if (auth && loginButton && userBox) {
-    onAuthStateChanged(auth, user => refreshNav(user));
+    // Mark the page we're on in the menu
+    const page = location.pathname.split("/").pop() || "index.html";
+    navbar.querySelectorAll(".dropdown-item[href]").forEach(link => {
+        if (link.getAttribute("href") === page && !location.search) link.setAttribute("aria-current", "page");
+    });
+
+    const userBox = document.getElementById("nav-user");
+    const profileButton = document.getElementById("profile-btn");
+    const dropdown = document.getElementById("profile-dropdown");
+
+    const setDropdown = open => {
+        dropdown.hidden = !open;
+        profileButton.setAttribute("aria-expanded", String(open));
+    };
 
     profileButton.addEventListener("click", () => setDropdown(dropdown.hidden));
 
@@ -162,8 +202,19 @@ if (auth && loginButton && userBox) {
         }
     });
 
-    document.getElementById("logout-btn").addEventListener("click", async () => {
-        await signOut(auth);
-        window.location.href = "index.html";
-    });
+    document.getElementById("logout-btn").addEventListener("click", logOut);
+
+    if (auth) {
+        onAuthStateChanged(auth, async user => {
+            refreshNav(user, null);
+            if (!user) return;
+            try {
+                refreshNav(user, await ensureOwnProfile(user));
+            } catch (error) {
+                console.error(error); // the nav still works with the account's name
+            }
+        });
+    } else {
+        document.getElementById("nav-login").hidden = false;
+    }
 }

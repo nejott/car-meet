@@ -1319,6 +1319,199 @@ a.meet-row:focus-visible {
     outline-offset: 2px;
 }
 
+/* ===== PROFILE PICTURES (photo or initials inside a round frame) ===== */
+.nav-avatar-inner,
+.hero-avatar-inner,
+.avatar-preview-inner {
+    width: 100%;
+    height: 100%;
+    border-radius: 50%;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    object-fit: cover;
+}
+
+.profile-avatar,
+.profile-hero-avatar {
+    overflow: hidden;
+}
+
+img.attendee-avatar {
+    object-fit: cover;
+}
+
+.attendee-link {
+    display: block;
+    border-radius: 50%;
+    transition: transform 0.2s;
+}
+
+.attendee-link:hover,
+.attendee-link:focus-visible {
+    transform: translateY(-2px);
+    outline: none;
+}
+
+.attendee-link:focus-visible .attendee-avatar {
+    border-color: #fff;
+}
+
+.modal-host-link {
+    color: #fff;
+    font-weight: 600;
+    text-decoration: underline;
+    text-decoration-color: rgba(255, 46, 46, 0.6);
+    text-underline-offset: 3px;
+}
+
+.modal-host-link:hover {
+    color: #ff5555;
+}
+
+.profile-bio {
+    white-space: pre-line;
+    overflow-wrap: anywhere;
+    line-height: 1.6;
+    color: rgba(255, 255, 255, 0.85);
+}
+
+.profile-bio.is-empty {
+    color: rgba(255, 255, 255, 0.55);
+}
+
+/* ===== EDIT PROFILE ===== */
+.page-heading {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 16px;
+    flex-wrap: wrap;
+    margin-bottom: 6px;
+}
+
+.avatar-editor {
+    display: flex;
+    align-items: center;
+    gap: 20px;
+    flex-wrap: wrap;
+}
+
+.avatar-preview {
+    width: 110px;
+    height: 110px;
+    border-radius: 50%;
+    overflow: hidden;
+    flex-shrink: 0;
+    background: linear-gradient(135deg, #ff2e2e, #cc0000);
+    font-size: 38px;
+    font-weight: 700;
+    border: 2px solid rgba(255, 46, 46, 0.4);
+}
+
+.avatar-editor-actions {
+    display: flex;
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 10px;
+}
+
+.avatar-pick {
+    position: relative;
+    cursor: pointer;
+}
+
+.avatar-pick:focus-within {
+    outline: 2px solid #fff;
+    outline-offset: 2px;
+}
+
+.field-counter {
+    align-self: flex-end;
+    font-size: 12px;
+    color: rgba(255, 255, 255, 0.5);
+}
+
+/* ===== SETTINGS ===== */
+.settings-list {
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+    margin-top: 24px;
+}
+
+.settings-row {
+    display: flex;
+    align-items: center;
+    gap: 16px;
+    width: 100%;
+    padding: 18px 20px;
+    background: rgba(26, 26, 46, 0.6);
+    border: 1px solid rgba(255, 46, 46, 0.2);
+    border-radius: 12px;
+    color: #fff;
+    font: inherit;
+    text-align: left;
+    text-decoration: none;
+    cursor: pointer;
+    transition: background 0.2s, border-color 0.2s;
+}
+
+.settings-row:hover,
+.settings-row:focus-visible {
+    background: rgba(26, 26, 46, 0.9);
+    border-color: rgba(255, 46, 46, 0.5);
+    outline: none;
+}
+
+.settings-row-icon {
+    font-size: 22px;
+    width: 32px;
+    text-align: center;
+    flex-shrink: 0;
+}
+
+.settings-row-text {
+    display: flex;
+    flex-direction: column;
+    flex: 1;
+    min-width: 0;
+}
+
+.settings-row-title {
+    font-weight: 600;
+}
+
+.settings-row-help {
+    font-size: 13px;
+    color: rgba(255, 255, 255, 0.6);
+}
+
+.settings-row-arrow {
+    font-size: 24px;
+    color: rgba(255, 255, 255, 0.4);
+}
+
+.settings-row.is-danger {
+    border-color: rgba(255, 46, 46, 0.45);
+}
+
+.settings-row.is-danger .settings-row-title {
+    color: #ff8080;
+}
+
+.back-link {
+    display: inline-block;
+    margin-bottom: 12px;
+    color: rgba(255, 255, 255, 0.65);
+    text-decoration: none;
+    font-size: 14px;
+}
+
+.back-link:hover {
+    color: #fff;
+}
+
 /* ===== RESPONSIVE ===== */
 @media (max-width: 768px) {
     .navbar {

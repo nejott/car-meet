@@ -1,0 +1,39 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>NGEBUT - Delete account</title>
+    <link rel="stylesheet" href="home-page.css">
+</head>
+<body>
+    <nav class="navbar" id="navbar"><!-- filled in by auth.js --></nav>
+
+    <main class="home-page">
+        <section class="home-content page-narrow">
+            <a href="settings.html" class="back-link">‹ Settings</a>
+            <h1 class="home-title">Delete account</h1>
+
+            <form class="settings-card danger-zone" id="delete-form" novalidate>
+                <p class="settings-help">
+                    This permanently deletes your account and your profile, cancels every meet you host
+                    (for everyone who joined them) and removes you from meets you've joined. It can't be undone.
+                </p>
+                <label class="field">
+                    <span class="field-label">Your password</span>
+                    <input type="password" id="delete-password" autocomplete="current-password" required>
+                </label>
+                <label class="checkbox-field">
+                    <input type="checkbox" id="delete-confirm">
+                    <span>I understand my account and my meets will be deleted for good.</span>
+                </label>
+                <p class="join-message" role="status" aria-live="polite"></p>
+                <button type="submit" class="danger-btn">Delete my account</button>
+            </form>
+        </section>
+    </main>
+
+    <script type="module" src="auth.js"></script>
+    <script type="module" src="delete-account.js"></script>
+</body>
+</html>
