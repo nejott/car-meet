@@ -231,8 +231,7 @@ export async function showMap(container, lat, lng) {
     entry.map.setView([lat, lng], 15);
 }
 
-// Link that opens the place in Google Maps (pinned spot if known, else a text search)
+// Link that opens Google Maps searching for the place by name, e.g. "Monas Park, Jakarta, Java"
 export function mapsLink(meet) {
-    const query = meet.lat !== null ? `${meet.lat},${meet.lng}` : meet.location;
-    return "https://www.google.com/maps/search/?api=1&query=" + encodeURIComponent(query);
+    return "https://www.google.com/maps/search/?api=1&query=" + encodeURIComponent(meet.location);
 }
