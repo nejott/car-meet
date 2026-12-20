@@ -59,6 +59,8 @@
 
     <!-- EVENT DETAILS POPUP -->
     <dialog class="event-dialog" id="event-dialog" aria-labelledby="modalTitle">
+        <!-- Outside .modal so it stays in the corner while the popup scrolls -->
+        <button type="button" class="close-btn" id="close-dialog" aria-label="Close">×</button>
         <div class="modal">
             <div class="modal-picture" id="modalPicture"></div>
             <div class="modal-header">
@@ -67,7 +69,6 @@
                     <div class="modal-type-badge" id="modalType">Type</div>
                     <p class="modal-host" id="modalHost"></p>
                 </div>
-                <button type="button" class="close-btn" id="close-dialog" aria-label="Close">×</button>
             </div>
 
             <div class="modal-body">
@@ -124,12 +125,12 @@
 
     <!-- CREATE A MEET POPUP -->
     <dialog class="event-dialog" id="create-dialog" aria-labelledby="createTitle">
+        <button type="button" class="close-btn" id="close-create" aria-label="Close">×</button>
         <form class="modal" id="create-form" novalidate>
             <div class="modal-header">
                 <div class="modal-title-section">
                     <h2 id="createTitle">Create a meet</h2>
                 </div>
-                <button type="button" class="close-btn" id="close-create" aria-label="Close">×</button>
             </div>
 
             <div class="modal-body create-fields">
