@@ -48,9 +48,7 @@ function describe(code, isDay) {
     return { icon: isDay === 0 ? nightIcon : dayIcon, text };
 }
 
-// People in the US get °F and mph, everyone else °C and km/h
-const US_UNITS = /^en-US$/i.test(navigator.language || "");
-const DEGREES = US_UNITS ? "°F" : "°C";
+// Always °C and km/h (Open-Meteo's defaults), whatever language the browser is set to
 const temp = value => Math.round(value) + "°";
 
 // ---------- Data ----------
@@ -65,8 +63,7 @@ function getForecast(lat, lng) {
     const url = `${FORECAST_URL}?latitude=${lat.toFixed(2)}&longitude=${lng.toFixed(2)}`
         + "&current=temperature_2m,apparent_temperature,relative_humidity_2m,wind_speed_10m,weather_code,is_day"
         + "&hourly=temperature_2m,precipitation_probability,weather_code,is_day"
-        + "&timezone=auto&forecast_days=2" // today and tomorrow: enough for the next 12 hours
-        + (US_UNITS ? "&temperature_unit=fahrenheit&wind_speed_unit=mph" : "");
+        + "&timezone=auto&forecast_days=2"; // today and tomorrow: enough for the next 12 hours
     const promise = fetch(url).then(response => {
         if (!response.ok) throw new Error("forecast failed: " + response.status);
         return response.json();
@@ -136,7 +133,7 @@ function renderForecast(data) {
     heroIcon.setAttribute("aria-hidden", "true");
     const heroText = el("div", "weather-now-text");
     heroText.append(
-        el("span", "weather-now-temp", temp(now.temperature_2m) + DEGREES.slice(1)),
+        el("span", "weather-now-temp", temp(now.temperature_2m) + "C"),
         el("span", "weather-now-desc", current.text),
         el("span", "weather-now-meta",
             `Feels like ${temp(now.apparent_temperature)} · Humidity ${now.relative_humidity_2m}% · `
