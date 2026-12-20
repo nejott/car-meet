@@ -59,6 +59,7 @@
                         <div class="detail-content">
                             <div class="detail-label">Location</div>
                             <a class="detail-text detail-link" id="modalLocation" target="_blank" rel="noopener noreferrer"></a>
+                            <div class="meet-map" id="modalMap" hidden></div>
                         </div>
                     </div>
 
@@ -67,6 +68,15 @@
                         <div class="detail-content">
                             <div class="detail-label">Date & Time</div>
                             <div class="detail-text" id="modalDateTime"></div>
+                        </div>
+                    </div>
+
+                    <div class="detail-item" id="modalWeatherItem" hidden>
+                        <div class="detail-icon" aria-hidden="true" id="modalWeatherIcon">🌤️</div>
+                        <div class="detail-content">
+                            <div class="detail-label">Weather when it starts</div>
+                            <div class="detail-text" id="modalWeather"></div>
+                            <a class="detail-credit" href="https://open-meteo.com/" target="_blank" rel="noopener noreferrer">Weather data by Open-Meteo.com</a>
                         </div>
                     </div>
 
@@ -144,10 +154,12 @@
                     </select>
                 </label>
 
-                <label class="field">
-                    <span class="field-label">Location</span>
-                    <input name="location" maxlength="100" placeholder="e.g. Riverside Park, north parking lot" required>
-                </label>
+                <!-- Suggestions appear under the input while typing (places.js) -->
+                <div class="field place-field">
+                    <label class="field-label" for="location-input">Location</label>
+                    <input id="location-input" name="location" maxlength="100" placeholder="Start typing a place, e.g. Monas Park" required>
+                    <span class="field-hint" id="location-hint"></span>
+                </div>
 
                 <div class="field-row">
                     <label class="field">

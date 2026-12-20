@@ -1,0 +1,229 @@
+// Places: location suggestions while typing, and a small map of a meet.
+//
+// Suggestions come from Photon (https://photon.komoot.io), a free search over OpenStreetMap
+// that needs no key. The map uses Leaflet with OpenStreetMap tiles, loaded only when needed.
+import { el } from "./shared.js";
+
+const SEARCH_URL = "https://photon.komoot.io/api/";
+const MAX_LOCATION_CHARS = 100; // same limit as the location field and firestore.rules
+
+// ---------- Suggestions ----------
+
+// A short readable label like "Monas Park, Jakarta, Indonesia"
+function placeLabel(props) {
+    const street = [props.street, props.housenumber].filter(Boolean).join(" ");
+    const parts = [props.name, street, props.city || props.district, props.state, props.country];
+    const unique = [];
+    parts.forEach(part => {
+        if (part && !unique.includes(part)) unique.push(part);
+    });
+    let label = unique.join(", ");
+    while (label.length > MAX_LOCATION_CHARS && unique.length > 1) {
+        unique.splice(unique.length - 2, 1); // drop the part before the country first
+        label = unique.join(", ");
+    }
+    return label.slice(0, MAX_LOCATION_CHARS);
+}
+
+async function searchPlaces(text, signal) {
+    const url = `${SEARCH_URL}?q=${encodeURIComponent(text)}&limit=5`;
+    const response = await fetch(url, { signal });
+    if (!response.ok) throw new Error("search failed: " + response.status);
+    const data = await response.json();
+    const seen = new Set();
+    return (data.features || [])
+        .map(f => ({
+            label: placeLabel(f.properties || {}),
+            lng: f.geometry.coordinates[0],
+            lat: f.geometry.coordinates[1]
+        }))
+        .filter(place => {
+            if (!place.label || seen.has(place.label)) return false;
+            seen.add(place.label);
+            return true;
+        });
+}
+
+// Turn a text input into a search box with suggestions.
+// onPick(place) is called with { label, lat, lng } when a suggestion is chosen,
+// and with null when the text is changed by hand afterwards.
+export function attachPlaceSearch(input, onPick) {
+    const list = el("ul", "place-suggestions");
+    list.id = input.name + "-suggestions";
+    list.setAttribute("role", "listbox");
+    list.hidden = true;
+    input.after(list);
+
+    input.setAttribute("role", "combobox");
+    input.setAttribute("aria-autocomplete", "list");
+    input.setAttribute("aria-controls", list.id);
+    input.setAttribute("aria-expanded", "false");
+    input.autocomplete = "off";
+
+    let results = [];
+    let active = -1;
+    let timer = null;
+    let request = null;
+
+    function close() {
+        list.hidden = true;
+        list.replaceChildren();
+        results = [];
+        active = -1;
+        input.setAttribute("aria-expanded", "false");
+        input.removeAttribute("aria-activedescendant");
+    }
+
+    function highlight(index) {
+        active = index;
+        [...list.children].forEach((item, i) => {
+            item.classList.toggle("is-active", i === index);
+            item.setAttribute("aria-selected", String(i === index));
+        });
+        if (index >= 0) input.setAttribute("aria-activedescendant", list.children[index].id);
+        else input.removeAttribute("aria-activedescendant");
+    }
+
+    function pick(index) {
+        const place = results[index];
+        if (!place) return;
+        input.value = place.label;
+        close();
+        onPick(place);
+    }
+
+    function show(places) {
+        results = places;
+        active = -1;
+        list.replaceChildren();
+        if (places.length === 0) {
+            close();
+            return;
+        }
+        places.forEach((place, i) => {
+            const item = el("li", "place-suggestion", place.label);
+            item.id = `${list.id}-${i}`;
+            item.setAttribute("role", "option");
+            item.setAttribute("aria-selected", "false");
+            // mousedown keeps the focus in the input, so the list doesn't close before the click
+            item.addEventListener("mousedown", e => e.preventDefault());
+            item.addEventListener("click", () => pick(i));
+            list.append(item);
+        });
+        list.append(el("li", "place-credit", "Search by Photon · © OpenStreetMap"));
+        list.hidden = false;
+        input.setAttribute("aria-expanded", "true");
+        list.scrollIntoView({ block: "nearest" }); // scroll the form so the whole list shows
+    }
+
+    input.addEventListener("input", () => {
+        onPick(null); // typed by hand: no longer a pinned place
+        clearTimeout(timer);
+        if (request) request.abort();
+        const text = input.value.trim();
+        if (text.length < 3) {
+            close();
+            return;
+        }
+        timer = setTimeout(async () => {
+            request = new AbortController();
+            try {
+                const places = await searchPlaces(text, request.signal);
+                if (input.value.trim() === text && document.activeElement === input) show(places);
+            } catch (error) {
+                if (error.name !== "AbortError") {
+                    console.error(error);
+                    close();
+                }
+            }
+        }, 350);
+    });
+
+    input.addEventListener("keydown", e => {
+        if (list.hidden) return;
+        if (e.key === "ArrowDown") {
+            e.preventDefault();
+            highlight((active + 1) % results.length);
+        } else if (e.key === "ArrowUp") {
+            e.preventDefault();
+            highlight(active <= 0 ? results.length - 1 : active - 1);
+        } else if (e.key === "Enter" && active >= 0) {
+            e.preventDefault(); // pick the place instead of submitting the form
+            pick(active);
+        } else if (e.key === "Escape") {
+            e.preventDefault(); // close the list, not the popup
+            close();
+        }
+    });
+
+    input.addEventListener("blur", close);
+
+    return { close };
+}
+
+// ---------- Map ----------
+
+const LEAFLET = "https://unpkg.com/leaflet@1.9.4/dist/";
+let leafletReady = null;
+
+function loadLeaflet() {
+    if (!leafletReady) {
+        leafletReady = new Promise((resolve, reject) => {
+            const css = document.createElement("link");
+            css.rel = "stylesheet";
+            css.href = LEAFLET + "leaflet.css";
+            css.integrity = "sha256-p4NxAoJBhIIN+hmNHrzRCf9tD/miZyoHS5obTRR9BMY=";
+            css.crossOrigin = "";
+            document.head.append(css);
+
+            const script = document.createElement("script");
+            script.src = LEAFLET + "leaflet.js";
+            script.integrity = "sha256-20nQCchB9co0qIjJZRGuk2/Z9VM+kNiyxNV1lvTlZBo=";
+            script.crossOrigin = "";
+            script.onload = () => resolve(window.L);
+            script.onerror = () => {
+                leafletReady = null; // try again next time
+                reject(new Error("map failed to load"));
+            };
+            document.head.append(script);
+        });
+    }
+    return leafletReady;
+}
+
+// Show a pin at lat/lng inside container. Reuses one map per container.
+const maps = new WeakMap();
+
+export async function showMap(container, lat, lng) {
+    const L = await loadLeaflet();
+    let entry = maps.get(container);
+    if (!entry) {
+        const map = L.map(container, {
+            scrollWheelZoom: false, // the popup scrolls; don't zoom the map by accident
+            dragging: !L.Browser.mobile,
+            tap: false
+        });
+        L.tileLayer("https://tile.openstreetmap.org/{z}/{x}/{y}.png", {
+            maxZoom: 19,
+            attribution: '© <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap</a>'
+        }).addTo(map);
+        const marker = L.circleMarker([lat, lng], {
+            radius: 9,
+            color: "#fff",
+            weight: 2,
+            fillColor: "#ff2e2e",
+            fillOpacity: 1
+        }).addTo(map);
+        entry = { map, marker };
+        maps.set(container, entry);
+    }
+    entry.marker.setLatLng([lat, lng]);
+    entry.map.invalidateSize(); // the popup may have just opened
+    entry.map.setView([lat, lng], 15);
+}
+
+// Link that opens the place in Google Maps (pinned spot if known, else a text search)
+export function mapsLink(meet) {
+    const query = meet.lat !== null ? `${meet.lat},${meet.lng}` : meet.location;
+    return "https://www.google.com/maps/search/?api=1&query=" + encodeURIComponent(query);
+}

@@ -35,6 +35,8 @@ import {
     profileUrl
 } from "./shared.js";
 import { getProfile } from "./profiles.js";
+import { attachPlaceSearch, showMap, mapsLink } from "./places.js";
+import { canForecast, getForecast, shortForecast, longForecast } from "./weather.js";
 
 const MAX_AVATARS = 12;
 
@@ -50,6 +52,8 @@ let pendingPhoto = null;     // photo in the create/edit form
 let photoChanged = false;    // the photo was added, changed or removed in the form
 let photoBusy = false;       // a photo is being shrunk
 let editingMeet = null;      // the meet being edited, or null when creating a new one
+let pickedPlace = null;      // { label, lat, lng } of the suggestion picked in the form, or null if typed by hand
+let mapShownFor = null;      // "meetId lat lng" the popup map is showing, so it isn't redrawn on every update
 const profiles = {};         // uid -> public profile (or null), for attendee pictures
 const loadingProfiles = new Set();
 
@@ -72,6 +76,12 @@ const photoInput = document.getElementById("photo-input");
 const photoPreview = document.getElementById("photo-preview");
 const photoPickerText = document.getElementById("photo-picker-text");
 const photoRemove = document.getElementById("photo-remove");
+const locationInput = document.getElementById("location-input");
+const locationHint = document.getElementById("location-hint");
+const mapBox = document.getElementById("modalMap");
+const weatherItem = document.getElementById("modalWeatherItem");
+const weatherText = document.getElementById("modalWeather");
+const weatherIcon = document.getElementById("modalWeatherIcon");
 
 // ---------- Helpers ----------
 
@@ -105,6 +115,11 @@ function loadProfiles(uids) {
             if (openMeetId) renderDialog();
         });
     });
+}
+
+// Changes when the meet is moved or rescheduled, so a late forecast for the old place/time is ignored
+function placeAndTime(meet) {
+    return `${meet.id} ${meet.lat} ${meet.lng} ${meet.startsAt.getTime()}`;
 }
 
 // "2025-01-31T18:30" in local time, for datetime-local inputs
@@ -152,11 +167,16 @@ function renderCards() {
         const joined = el("span", "event-joined", "✓ You're going");
         joined.hidden = !hasJoined(meet.id);
 
+        // Filled in once the forecast has loaded (only for pinned meets in the next two weeks)
+        const weather = el("span", "event-meta event-weather");
+        weather.hidden = true;
+
         body.append(
             el("span", "event-title", meet.title),
             el("span", "event-type", meet.type),
             el("span", "event-meta", "📅 " + formatWhen(meet.startsAt)),
             el("span", "event-meta", "📍 " + meet.location),
+            weather,
             el("span", "event-host", "Hosted by " + meet.creatorName),
             attending,
             joined
@@ -165,6 +185,20 @@ function renderCards() {
         card.append(meetPicture(meet, "event-picture"), body);
         card.addEventListener("click", () => openMeet(meet.id));
         grid.append(card);
+        showCardWeather(meet);
+    });
+}
+
+// The cards are redrawn often, so look the card up again once the forecast arrives
+function showCardWeather(meet) {
+    if (!canForecast(meet)) return;
+    getForecast(meet).then(forecast => {
+        const card = grid.querySelector(`[data-id="${CSS.escape(meet.id)}"]`);
+        const current = meets.find(m => m.id === meet.id);
+        if (!card || !forecast || !current || placeAndTime(current) !== placeAndTime(meet)) return;
+        const span = card.querySelector(".event-weather");
+        span.textContent = shortForecast(forecast);
+        span.hidden = false;
     });
 }
 
@@ -204,7 +238,9 @@ function renderDialog() {
 
     const location = document.getElementById("modalLocation");
     location.textContent = meet.location;
-    location.href = "https://www.google.com/maps/search/?api=1&query=" + encodeURIComponent(meet.location);
+    location.href = mapsLink(meet);
+    renderMap(meet);
+    renderWeather(meet);
 
     // Attendees
     const list = attendees[meet.id];
@@ -247,6 +283,52 @@ function renderDialog() {
     cancelMeetButton.disabled = saving;
     editMeetButton.disabled = saving;
     updateJoinButton();
+}
+
+// A small map under the location, for meets with a pinned place
+function renderMap(meet) {
+    if (meet.lat === null) {
+        mapBox.hidden = true;
+        mapShownFor = null;
+        return;
+    }
+    const key = `${meet.id} ${meet.lat} ${meet.lng}`;
+    if (mapShownFor === key) return;
+    mapShownFor = key;
+    mapBox.hidden = false;
+    // showMap waits for the map code to load, so the popup is already open when it draws
+    showMap(mapBox, meet.lat, meet.lng).catch(error => {
+        console.error(error);
+        if (mapShownFor === key) mapBox.hidden = true;
+    });
+}
+
+// The forecast for when the meet starts, for meets with a pinned place
+function renderWeather(meet) {
+    if (meet.lat === null) {
+        weatherItem.hidden = true;
+        return;
+    }
+    weatherItem.hidden = false;
+    if (!canForecast(meet)) {
+        weatherIcon.textContent = "🌤️";
+        weatherText.textContent = "The forecast shows up about two weeks before the meet.";
+        return;
+    }
+    const key = placeAndTime(meet);
+    if (weatherItem.dataset.for === key) return; // already showing (or loading) this one
+    weatherItem.dataset.for = key;
+    weatherIcon.textContent = "🌤️";
+    weatherText.textContent = "Loading forecast…";
+    getForecast(meet).then(forecast => {
+        if (weatherItem.dataset.for !== key) return;
+        if (forecast) {
+            weatherIcon.textContent = forecast.icon;
+            weatherText.textContent = longForecast(forecast);
+        } else {
+            weatherText.textContent = "No forecast available right now.";
+        }
+    });
 }
 
 function updateJoinButton() {
@@ -337,6 +419,8 @@ dialog.addEventListener("click", e => {
 });
 dialog.addEventListener("close", () => {
     openMeetId = null;
+    mapShownFor = null;               // redraw the map at the right size next time
+    delete weatherItem.dataset.for;   // and ask for the forecast again (it's cached if it worked)
 });
 
 // ---------- Create or edit a meet (one form for both) ----------
@@ -354,6 +438,16 @@ function setPhoto(dataUrl) {
         photoInput.value = "";
     }
 }
+
+function setPlace(place) {
+    pickedPlace = place;
+    locationHint.classList.toggle("is-pinned", Boolean(place));
+    locationHint.textContent = place
+        ? "📍 Pinned: the meet will show a map and the weather forecast."
+        : "Pick one of the suggestions to add a map and weather forecast.";
+}
+
+const placeSearch = attachPlaceSearch(locationInput, setPlace);
 
 // meet: the meet to edit, or nothing to create a new one
 function openMeetForm(meet = null) {
@@ -378,6 +472,7 @@ function openMeetForm(meet = null) {
         f.startsAt.value = toLocalInputValue(meet.startsAt);
         f.durationHours.value = String(meet.durationHours);
         f.description.value = meet.description;
+        setPlace(meet.lat !== null ? { label: meet.location, lat: meet.lat, lng: meet.lng } : null);
         // A meet that has already started keeps its time unless the host picks a new one
         f.startsAt.min = meet.startsAt < now ? "" : toLocalInputValue(now);
         setPhoto(meet.photo);
@@ -385,6 +480,7 @@ function openMeetForm(meet = null) {
         createSubmit.textContent = "Save changes";
     } else {
         f.startsAt.min = toLocalInputValue(now);
+        setPlace(null);
         setPhoto(null);
         document.getElementById("createTitle").textContent = "Create a meet";
         createSubmit.textContent = "Create meet";
@@ -444,6 +540,7 @@ createDialog.addEventListener("click", e => {
 });
 createDialog.addEventListener("close", () => {
     editingMeet = null;
+    placeSearch.close();
 });
 
 createForm.addEventListener("submit", async e => {
@@ -481,6 +578,13 @@ createForm.addEventListener("submit", async e => {
                 durationHours,
                 description
             };
+            if (pickedPlace) {
+                changes.lat = pickedPlace.lat;
+                changes.lng = pickedPlace.lng;
+            } else {
+                changes.lat = deleteField(); // typed by hand: no pin
+                changes.lng = deleteField();
+            }
             if (!timeUnchanged) changes.startsAt = Timestamp.fromDate(startsAt);
             if (photoChanged) changes.photo = pendingPhoto || deleteField();
 
@@ -510,6 +614,10 @@ createForm.addEventListener("submit", async e => {
             creatorName: userName(),
             createdAt: serverTimestamp()
         };
+        if (pickedPlace) {
+            meetData.lat = pickedPlace.lat;
+            meetData.lng = pickedPlace.lng;
+        }
         if (pendingPhoto) meetData.photo = pendingPhoto;
 
         const batch = writeBatch(db);

@@ -57,11 +57,15 @@ export function formatDuration(hours) {
 export function meetFromDoc(d) {
     const data = d.data({ serverTimestamps: "estimate" });
     const photo = isPhotoUrl(data.photo) ? data.photo : null;
+    // Map pin, saved when the host picks a suggested place (older meets don't have one)
+    const pinned = typeof data.lat === "number" && typeof data.lng === "number";
     return {
         id: d.id,
         title: data.title || "Untitled meet",
         type: data.type || "All Cars",
         location: data.location || "",
+        lat: pinned ? data.lat : null,
+        lng: pinned ? data.lng : null,
         startsAt: data.startsAt ? data.startsAt.toDate() : new Date(),
         durationHours: data.durationHours || 1,
         description: data.description || "",

@@ -968,6 +968,94 @@ img.event-picture {
     color: #fff;
 }
 
+/* Location search: suggestions drop down under the input (places.js) */
+.place-field {
+    position: relative;
+}
+
+.place-suggestions {
+    position: absolute;
+    top: calc(100% - 22px); /* just under the input, over the hint */
+    left: 0;
+    right: 0;
+    z-index: 5;
+    margin: 0;
+    padding: 4px 0;
+    list-style: none;
+    background: #231940;
+    border: 1px solid rgba(255, 46, 46, 0.45);
+    border-radius: 8px;
+    box-shadow: 0 12px 30px rgba(0, 0, 0, 0.5);
+}
+
+.place-suggestion {
+    padding: 10px 14px;
+    font-size: 14px;
+    color: #fff;
+    cursor: pointer;
+}
+
+.place-suggestion:hover,
+.place-suggestion.is-active {
+    background: rgba(255, 46, 46, 0.18);
+}
+
+.place-credit {
+    padding: 6px 14px 4px;
+    font-size: 11px;
+    color: rgba(255, 255, 255, 0.4);
+    border-top: 1px solid rgba(255, 255, 255, 0.08);
+}
+
+.field-hint {
+    min-height: 16px;
+    font-size: 12px;
+    color: rgba(255, 255, 255, 0.5);
+}
+
+.field-hint.is-pinned {
+    color: #7ee2a0;
+}
+
+/* Map of the meet's place in the details popup */
+.meet-map {
+    height: 180px;
+    margin-top: 10px;
+    border-radius: 10px;
+    overflow: hidden;
+    border: 1px solid rgba(255, 46, 46, 0.25);
+    background: #1a1a2e;
+    z-index: 0; /* keep Leaflet's layers under the sticky footer */
+    position: relative;
+}
+
+/* Darken the light map tiles to match the site */
+.meet-map .leaflet-tile-pane {
+    filter: invert(1) hue-rotate(180deg) brightness(0.95) contrast(0.9);
+}
+
+/* .leaflet-container added to win over leaflet.css, which loads later */
+.meet-map.leaflet-container .leaflet-control-attribution {
+    background: rgba(26, 26, 46, 0.8);
+    color: rgba(255, 255, 255, 0.6);
+    font-size: 10px;
+}
+
+.meet-map.leaflet-container .leaflet-control-attribution a {
+    color: rgba(255, 255, 255, 0.8);
+}
+
+.detail-credit {
+    display: inline-block;
+    margin-top: 4px;
+    font-size: 11px;
+    color: rgba(255, 255, 255, 0.4);
+}
+
+.detail-credit:hover {
+    color: rgba(255, 255, 255, 0.7);
+}
+
 /* Photo picker in the create form: the whole box opens the file chooser */
 .photo-picker {
     position: relative;

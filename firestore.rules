@@ -22,11 +22,19 @@ service cloud.firestore {
         && value.matches('data:image/jpeg;base64,[A-Za-z0-9+/]+=*');
     }
 
+    // A map pin: both lat and lng, or neither (the host typed a place without picking a suggestion).
+    function isValidPin(data) {
+      return (!('lat' in data) && !('lng' in data))
+        || (data.lat is number && data.lat >= -90 && data.lat <= 90
+            && data.lng is number && data.lng >= -180 && data.lng <= 180);
+    }
+
     // Every field of a meet, checked the same way when it's created and when it's edited.
     // The list of types must match MEET_TYPES in shared.js and the Type options in index.html.
     function isValidMeet(data) {
-      return data.keys().hasOnly(['title', 'type', 'location', 'startsAt', 'durationHours',
+      return data.keys().hasOnly(['title', 'type', 'location', 'lat', 'lng', 'startsAt', 'durationHours',
                                   'description', 'createdBy', 'creatorName', 'createdAt', 'photo'])
+        && isValidPin(data)
         && isText(data.title, 1, 60)
         && data.type in ['JDM', 'Euro', 'Muscle', 'Exotic', 'Classic', 'Off-road', 'Bikes', 'All Cars']
         && isText(data.location, 1, 100)
