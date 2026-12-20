@@ -53,6 +53,18 @@ async function searchPlaces(text, signal) {
         .slice(0, MAX_SUGGESTIONS);
 }
 
+// The name of the area around a spot, like "Menteng, Jakarta" (any country)
+export async function placeName(lat, lng) {
+    const url = `${SEARCH_URL.replace("/api/", "/reverse")}?lat=${lat.toFixed(3)}&lon=${lng.toFixed(3)}&limit=1`;
+    const response = await fetch(url);
+    if (!response.ok) throw new Error("place name failed: " + response.status);
+    const data = await response.json();
+    const props = (data.features && data.features[0] && data.features[0].properties) || {};
+    const parts = [props.district || props.locality, props.city || props.county, props.state];
+    const unique = parts.filter((part, i) => part && parts.indexOf(part) === i);
+    return unique.slice(0, 2).join(", ");
+}
+
 // Turn a text input into a search box with suggestions.
 // onPick(place) is called with { label, lat, lng } when a suggestion is chosen,
 // and with null when the text is changed by hand afterwards.

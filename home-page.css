@@ -227,7 +227,7 @@ body {
     z-index: 2;
     max-width: 1100px;
     margin: 0 auto;
-    padding: 40px 30px 60px;
+    padding: 40px 30px 100px; /* room at the bottom so the Weather button doesn't cover the last cards */
 }
 
 .home-title {
@@ -1045,15 +1045,251 @@ img.event-picture {
     color: rgba(255, 255, 255, 0.8);
 }
 
-.detail-credit {
-    display: inline-block;
-    margin-top: 4px;
-    font-size: 11px;
-    color: rgba(255, 255, 255, 0.4);
+/* ===== WEATHER (weather.js) ===== */
+
+/* Round-cornered button fixed in the bottom-right corner of the home page */
+.weather-fab {
+    position: fixed;
+    right: 24px;
+    bottom: 24px;
+    z-index: 50;
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    padding: 12px 20px;
+    background: rgba(35, 25, 64, 0.92);
+    color: #fff;
+    border: 1px solid rgba(255, 46, 46, 0.5);
+    border-radius: 999px;
+    font: inherit;
+    font-size: 15px;
+    font-weight: 600;
+    cursor: pointer;
+    box-shadow: 0 8px 24px rgba(0, 0, 0, 0.45);
+    backdrop-filter: blur(8px);
+    transition: transform 0.2s, box-shadow 0.2s, border-color 0.2s;
 }
 
-.detail-credit:hover {
+.weather-fab span {
+    font-size: 20px;
+    line-height: 1;
+}
+
+.weather-fab:hover {
+    transform: translateY(-2px);
+    border-color: #ff2e2e;
+    box-shadow: 0 10px 28px rgba(255, 46, 46, 0.35);
+}
+
+.weather-fab:focus-visible {
+    outline: 2px solid #fff;
+    outline-offset: 2px;
+}
+
+.weather-place {
+    margin-top: 2px;
     color: rgba(255, 255, 255, 0.7);
+    font-size: 15px;
+}
+
+.weather-body {
+    min-height: 120px;
+}
+
+.weather-status {
+    padding: 30px 0;
+    color: rgba(255, 255, 255, 0.7);
+    text-align: center;
+}
+
+.weather-status.error {
+    color: #ff8080;
+}
+
+.weather-now {
+    display: flex;
+    align-items: center;
+    gap: 18px;
+    padding: 6px 0 20px;
+}
+
+.weather-now-icon {
+    font-size: 64px;
+    line-height: 1;
+}
+
+.weather-now-text {
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+}
+
+.weather-now-temp {
+    font-size: 44px;
+    font-weight: 700;
+    line-height: 1;
+    color: #fff;
+}
+
+.weather-now-desc {
+    font-size: 17px;
+    color: #fff;
+}
+
+.weather-now-meta {
+    font-size: 13px;
+    color: rgba(255, 255, 255, 0.6);
+}
+
+.weather-heading {
+    margin: 4px 0 10px;
+    font-size: 12px;
+    font-weight: 600;
+    color: rgba(255, 255, 255, 0.6);
+    text-transform: uppercase;
+    letter-spacing: 0.5px;
+}
+
+/* Next hours: a row that scrolls sideways */
+.weather-hours {
+    display: flex;
+    gap: 8px;
+    overflow-x: auto;
+    padding-bottom: 8px;
+    margin-bottom: 18px;
+    scrollbar-width: thin;
+    scrollbar-color: rgba(255, 46, 46, 0.5) transparent;
+}
+
+.weather-hour {
+    flex: 0 0 64px;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 4px;
+    padding: 10px 4px;
+    background: rgba(255, 255, 255, 0.04);
+    border: 1px solid rgba(255, 46, 46, 0.12);
+    border-radius: 10px;
+}
+
+.weather-hour-time {
+    font-size: 12px;
+    color: rgba(255, 255, 255, 0.65);
+}
+
+.weather-hour-icon {
+    font-size: 22px;
+}
+
+.weather-hour-temp {
+    font-size: 15px;
+    font-weight: 600;
+    color: #fff;
+}
+
+.weather-hour-rain,
+.weather-day-rain {
+    font-size: 11px;
+    color: #8cc8ff;
+}
+
+/* Next 7 days */
+.weather-days {
+    display: flex;
+    flex-direction: column;
+    margin-bottom: 20px;
+}
+
+.weather-day {
+    display: grid;
+    grid-template-columns: 1fr 32px 56px 84px;
+    align-items: center;
+    gap: 8px;
+    padding: 9px 0;
+    border-bottom: 1px solid rgba(255, 46, 46, 0.1);
+    font-size: 15px;
+    color: #fff;
+}
+
+.weather-day:last-child {
+    border-bottom: none;
+}
+
+.weather-day-icon {
+    font-size: 20px;
+    text-align: center;
+}
+
+.weather-day-temps {
+    text-align: right;
+    white-space: nowrap;
+}
+
+/* Use my location / search for a city */
+.weather-change {
+    display: flex;
+    flex-direction: column;
+    gap: 14px;
+    padding-top: 16px;
+    border-top: 1px solid rgba(255, 46, 46, 0.15);
+}
+
+.weather-locate {
+    align-self: flex-start;
+    padding: 10px 18px;
+    background: rgba(255, 46, 46, 0.1);
+    color: #fff;
+    border: 1px solid rgba(255, 46, 46, 0.5);
+    border-radius: 8px;
+    font: inherit;
+    font-size: 14px;
+    font-weight: 600;
+    cursor: pointer;
+    transition: background 0.2s, border-color 0.2s;
+}
+
+.weather-locate:hover {
+    background: rgba(255, 46, 46, 0.2);
+    border-color: #ff2e2e;
+}
+
+.weather-locate:disabled {
+    opacity: 0.5;
+    cursor: default;
+}
+
+.weather-credit {
+    margin: 8px 0 24px;
+    font-size: 12px;
+    color: rgba(255, 255, 255, 0.45);
+}
+
+.weather-credit a {
+    display: block;
+    margin-top: 4px;
+    color: rgba(255, 255, 255, 0.55);
+}
+
+@media (max-width: 480px) {
+    .weather-fab {
+        right: 16px;
+        bottom: 16px;
+        padding: 10px 16px;
+    }
+
+    .weather-now-icon {
+        font-size: 52px;
+    }
+
+    .weather-now-temp {
+        font-size: 38px;
+    }
+
+    .weather-day {
+        grid-template-columns: 1fr 28px 50px 76px;
+        font-size: 14px;
+    }
 }
 
 /* Photo picker in the create form: the whole box opens the file chooser */
@@ -1643,7 +1879,7 @@ img.attendee-avatar {
     }
 
     .home-content {
-        padding: 25px 15px 40px;
+        padding: 25px 15px 90px;
     }
 
     .home-title {

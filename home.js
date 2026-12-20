@@ -36,7 +36,6 @@ import {
 } from "./shared.js";
 import { getProfile } from "./profiles.js";
 import { attachPlaceSearch, showMap, mapsLink } from "./places.js";
-import { canForecast, getForecast, shortForecast, longForecast } from "./weather.js";
 
 const MAX_AVATARS = 12;
 
@@ -79,9 +78,6 @@ const photoRemove = document.getElementById("photo-remove");
 const locationInput = document.getElementById("location-input");
 const locationHint = document.getElementById("location-hint");
 const mapBox = document.getElementById("modalMap");
-const weatherItem = document.getElementById("modalWeatherItem");
-const weatherText = document.getElementById("modalWeather");
-const weatherIcon = document.getElementById("modalWeatherIcon");
 
 // ---------- Helpers ----------
 
@@ -115,11 +111,6 @@ function loadProfiles(uids) {
             if (openMeetId) renderDialog();
         });
     });
-}
-
-// Changes when the meet is moved or rescheduled, so a late forecast for the old place/time is ignored
-function placeAndTime(meet) {
-    return `${meet.id} ${meet.lat} ${meet.lng} ${meet.startsAt.getTime()}`;
 }
 
 // "2025-01-31T18:30" in local time, for datetime-local inputs
@@ -167,16 +158,11 @@ function renderCards() {
         const joined = el("span", "event-joined", "✓ You're going");
         joined.hidden = !hasJoined(meet.id);
 
-        // Filled in once the forecast has loaded (only for pinned meets in the next two weeks)
-        const weather = el("span", "event-meta event-weather");
-        weather.hidden = true;
-
         body.append(
             el("span", "event-title", meet.title),
             el("span", "event-type", meet.type),
             el("span", "event-meta", "📅 " + formatWhen(meet.startsAt)),
             el("span", "event-meta", "📍 " + meet.location),
-            weather,
             el("span", "event-host", "Hosted by " + meet.creatorName),
             attending,
             joined
@@ -185,20 +171,6 @@ function renderCards() {
         card.append(meetPicture(meet, "event-picture"), body);
         card.addEventListener("click", () => openMeet(meet.id));
         grid.append(card);
-        showCardWeather(meet);
-    });
-}
-
-// The cards are redrawn often, so look the card up again once the forecast arrives
-function showCardWeather(meet) {
-    if (!canForecast(meet)) return;
-    getForecast(meet).then(forecast => {
-        const card = grid.querySelector(`[data-id="${CSS.escape(meet.id)}"]`);
-        const current = meets.find(m => m.id === meet.id);
-        if (!card || !forecast || !current || placeAndTime(current) !== placeAndTime(meet)) return;
-        const span = card.querySelector(".event-weather");
-        span.textContent = shortForecast(forecast);
-        span.hidden = false;
     });
 }
 
@@ -240,7 +212,6 @@ function renderDialog() {
     location.textContent = meet.location;
     location.href = mapsLink(meet);
     renderMap(meet);
-    renderWeather(meet);
 
     // Attendees
     const list = attendees[meet.id];
@@ -300,34 +271,6 @@ function renderMap(meet) {
     showMap(mapBox, meet.lat, meet.lng).catch(error => {
         console.error(error);
         if (mapShownFor === key) mapBox.hidden = true;
-    });
-}
-
-// The forecast for when the meet starts, for meets with a pinned place
-function renderWeather(meet) {
-    if (meet.lat === null) {
-        weatherItem.hidden = true;
-        return;
-    }
-    weatherItem.hidden = false;
-    if (!canForecast(meet)) {
-        weatherIcon.textContent = "🌤️";
-        weatherText.textContent = "The forecast shows up about two weeks before the meet.";
-        return;
-    }
-    const key = placeAndTime(meet);
-    if (weatherItem.dataset.for === key) return; // already showing (or loading) this one
-    weatherItem.dataset.for = key;
-    weatherIcon.textContent = "🌤️";
-    weatherText.textContent = "Loading forecast…";
-    getForecast(meet).then(forecast => {
-        if (weatherItem.dataset.for !== key) return;
-        if (forecast) {
-            weatherIcon.textContent = forecast.icon;
-            weatherText.textContent = longForecast(forecast);
-        } else {
-            weatherText.textContent = "No forecast available right now.";
-        }
     });
 }
 
@@ -419,8 +362,7 @@ dialog.addEventListener("click", e => {
 });
 dialog.addEventListener("close", () => {
     openMeetId = null;
-    mapShownFor = null;               // redraw the map at the right size next time
-    delete weatherItem.dataset.for;   // and ask for the forecast again (it's cached if it worked)
+    mapShownFor = null; // redraw the map at the right size next time
 });
 
 // ---------- Create or edit a meet (one form for both) ----------
@@ -443,8 +385,8 @@ function setPlace(place) {
     pickedPlace = place;
     locationHint.classList.toggle("is-pinned", Boolean(place));
     locationHint.textContent = place
-        ? "📍 Pinned: the meet will show a map and the weather forecast."
-        : "Pick one of the suggestions to add a map and weather forecast.";
+        ? "📍 Pinned: the meet will show a map."
+        : "Pick one of the suggestions to show the place on a map.";
 }
 
 const placeSearch = attachPlaceSearch(locationInput, setPlace);

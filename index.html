@@ -70,16 +70,6 @@
                             <div class="detail-text" id="modalDateTime"></div>
                         </div>
                     </div>
-
-                    <div class="detail-item" id="modalWeatherItem" hidden>
-                        <div class="detail-icon" aria-hidden="true" id="modalWeatherIcon">🌤️</div>
-                        <div class="detail-content">
-                            <div class="detail-label">Weather when it starts</div>
-                            <div class="detail-text" id="modalWeather"></div>
-                            <a class="detail-credit" href="https://open-meteo.com/" target="_blank" rel="noopener noreferrer">Weather data by Open-Meteo.com</a>
-                        </div>
-                    </div>
-
                     <div class="detail-item">
                         <div class="detail-icon" aria-hidden="true">⏱️</div>
                         <div class="detail-content">
@@ -195,8 +185,44 @@
         </form>
     </dialog>
 
+    <!-- WEATHER: button in the bottom-right corner and its popup (weather.js) -->
+    <button type="button" class="weather-fab" id="weather-btn" aria-haspopup="dialog">
+        <span aria-hidden="true">🌤️</span> Weather
+    </button>
+
+    <dialog class="event-dialog" id="weather-dialog" aria-labelledby="weatherTitle">
+        <button type="button" class="close-btn" id="close-weather" aria-label="Close">×</button>
+        <div class="modal">
+            <div class="modal-header">
+                <div class="modal-title-section">
+                    <h2 id="weatherTitle">Weather</h2>
+                    <p class="weather-place" id="weather-place"></p>
+                </div>
+            </div>
+
+            <div class="modal-body">
+                <div class="weather-body" id="weather-body" aria-live="polite"></div>
+
+                <div class="weather-change">
+                    <button type="button" class="weather-locate" id="weather-locate">📍 Use my location</button>
+                    <div class="field place-field">
+                        <label class="field-label" for="weather-search">Or search for a city</label>
+                        <input id="weather-search" name="weather-search" maxlength="100" placeholder="e.g. Bandung">
+                        <span class="field-hint"></span>
+                    </div>
+                </div>
+
+                <p class="weather-credit">
+                    Your location is only used to get the forecast and isn't shared with other members.
+                    <a href="https://open-meteo.com/" target="_blank" rel="noopener noreferrer">Weather data by Open-Meteo.com</a>
+                </p>
+            </div>
+        </div>
+    </dialog>
+
     <script src="script.js"></script>
     <script type="module" src="auth.js"></script>
     <script type="module" src="home.js"></script>
+    <script type="module" src="weather.js"></script>
 </body>
 </html>
