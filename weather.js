@@ -65,8 +65,7 @@ function getForecast(lat, lng) {
     const url = `${FORECAST_URL}?latitude=${lat.toFixed(2)}&longitude=${lng.toFixed(2)}`
         + "&current=temperature_2m,apparent_temperature,relative_humidity_2m,wind_speed_10m,weather_code,is_day"
         + "&hourly=temperature_2m,precipitation_probability,weather_code,is_day"
-        + "&daily=weather_code,temperature_2m_max,temperature_2m_min,precipitation_probability_max"
-        + "&timezone=auto&forecast_days=7"
+        + "&timezone=auto&forecast_days=2" // today and tomorrow: enough for the next 12 hours
         + (US_UNITS ? "&temperature_unit=fahrenheit&wind_speed_unit=mph" : "");
     const promise = fetch(url).then(response => {
         if (!response.ok) throw new Error("forecast failed: " + response.status);
@@ -166,32 +165,10 @@ function renderForecast(data) {
         hours.append(hour);
     });
 
-    // Next 7 days
-    const daily = data.daily;
-    const days = el("div", "weather-days");
-    daily.time.forEach((day, i) => {
-        const look = describe(daily.weather_code[i], 1);
-        const name = i === 0 ? "Today"
-            : new Date(day + "T12:00").toLocaleDateString(undefined, { weekday: "long" });
-        const rain = daily.precipitation_probability_max[i];
-        const row = el("div", "weather-day");
-        const icon = el("span", "weather-day-icon", look.icon);
-        icon.title = look.text;
-        row.append(
-            el("span", "weather-day-name", name),
-            icon,
-            el("span", "weather-day-rain", rain === null ? "" : `💧${rain}%`),
-            el("span", "weather-day-temps", `${temp(daily.temperature_2m_min[i])} / ${temp(daily.temperature_2m_max[i])}`)
-        );
-        days.append(row);
-    });
-
     body.replaceChildren(
         hero,
-        el("h3", "weather-heading", "Next hours"),
-        hours,
-        el("h3", "weather-heading", "Next 7 days"),
-        days
+        el("h3", "weather-heading", "Next 12 hours"),
+        hours
     );
 }
 

@@ -1110,7 +1110,7 @@ img.event-picture {
     display: flex;
     align-items: center;
     gap: 18px;
-    padding: 6px 0 20px;
+    padding: 0 0 14px;
 }
 
 .weather-now-icon {
@@ -1150,93 +1150,74 @@ img.event-picture {
     letter-spacing: 0.5px;
 }
 
-/* Next hours: a row that scrolls sideways */
+/* The weather popup is wider than the meet popups, so all 12 hours fit in one row */
+#weather-dialog {
+    max-width: 1100px;
+}
+
+/* Next 12 hours: one row on wide screens, wrapping into more rows on narrow ones (never scrolls) */
 .weather-hours {
-    display: flex;
+    display: grid;
+    grid-template-columns: repeat(12, 1fr);
     gap: 8px;
-    overflow-x: auto;
-    padding-bottom: 8px;
     margin-bottom: 18px;
-    scrollbar-width: thin;
-    scrollbar-color: rgba(255, 46, 46, 0.5) transparent;
 }
 
 .weather-hour {
-    flex: 0 0 64px;
     display: flex;
     flex-direction: column;
     align-items: center;
-    gap: 4px;
-    padding: 10px 4px;
+    gap: 6px;
+    min-width: 0;
+    padding: 18px 4px;
     background: rgba(255, 255, 255, 0.04);
     border: 1px solid rgba(255, 46, 46, 0.12);
-    border-radius: 10px;
+    border-radius: 12px;
+}
+
+.weather-hour:first-child {
+    background: rgba(255, 46, 46, 0.12);
+    border-color: rgba(255, 46, 46, 0.4);
 }
 
 .weather-hour-time {
-    font-size: 12px;
-    color: rgba(255, 255, 255, 0.65);
+    font-size: 15px;
+    color: rgba(255, 255, 255, 0.7);
 }
 
 .weather-hour-icon {
-    font-size: 22px;
+    font-size: 36px;
+    line-height: 1.1;
 }
 
 .weather-hour-temp {
-    font-size: 15px;
-    font-weight: 600;
+    font-size: 22px;
+    font-weight: 700;
     color: #fff;
 }
 
-.weather-hour-rain,
-.weather-day-rain {
-    font-size: 11px;
+.weather-hour-rain {
+    font-size: 12px;
     color: #8cc8ff;
-}
-
-/* Next 7 days */
-.weather-days {
-    display: flex;
-    flex-direction: column;
-    margin-bottom: 20px;
-}
-
-.weather-day {
-    display: grid;
-    grid-template-columns: 1fr 32px 56px 84px;
-    align-items: center;
-    gap: 8px;
-    padding: 9px 0;
-    border-bottom: 1px solid rgba(255, 46, 46, 0.1);
-    font-size: 15px;
-    color: #fff;
-}
-
-.weather-day:last-child {
-    border-bottom: none;
-}
-
-.weather-day-icon {
-    font-size: 20px;
-    text-align: center;
-}
-
-.weather-day-temps {
-    text-align: right;
     white-space: nowrap;
 }
 
-/* Use my location / search for a city */
+/* Use my location / search for a city, side by side */
 .weather-change {
     display: flex;
-    flex-direction: column;
-    gap: 14px;
+    flex-wrap: wrap;
+    align-items: flex-end;
+    gap: 14px 20px;
     padding-top: 16px;
     border-top: 1px solid rgba(255, 46, 46, 0.15);
 }
 
+.weather-change .field {
+    min-width: 240px;
+}
+
 .weather-locate {
-    align-self: flex-start;
+    margin-bottom: 22px; /* line up with the search box, not the hint line under it */
     padding: 10px 18px;
     background: rgba(255, 46, 46, 0.1);
     color: #fff;
@@ -1260,7 +1241,7 @@ img.event-picture {
 }
 
 .weather-credit {
-    margin: 8px 0 24px;
+    margin: 8px 0 20px;
     font-size: 12px;
     color: rgba(255, 255, 255, 0.45);
 }
@@ -1269,6 +1250,12 @@ img.event-picture {
     display: block;
     margin-top: 4px;
     color: rgba(255, 255, 255, 0.55);
+}
+
+@media (max-width: 900px) {
+    .weather-hours {
+        grid-template-columns: repeat(6, 1fr); /* 2 rows of 6 */
+    }
 }
 
 @media (max-width: 480px) {
@@ -1286,9 +1273,31 @@ img.event-picture {
         font-size: 38px;
     }
 
-    .weather-day {
-        grid-template-columns: 1fr 28px 50px 76px;
-        font-size: 14px;
+    .weather-hours {
+        grid-template-columns: repeat(4, 1fr); /* 3 rows of 4 */
+        gap: 6px;
+    }
+
+    .weather-hour {
+        padding: 10px 2px;
+    }
+
+    .weather-hour-icon {
+        font-size: 26px;
+    }
+
+    .weather-hour-temp {
+        font-size: 17px;
+    }
+
+    .weather-change {
+        flex-direction: column;
+        align-items: stretch;
+    }
+
+    .weather-locate {
+        align-self: flex-start;
+        margin-bottom: 0;
     }
 }
 
