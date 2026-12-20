@@ -7,31 +7,39 @@ import { el } from "./shared.js";
 const SEARCH_URL = "https://photon.komoot.io/api/";
 const MAX_LOCATION_CHARS = 100; // same limit as the location field and firestore.rules
 
+// Only places in Indonesia: search inside a box around the country (west, south, east, north),
+// then drop results from the neighbours the box also covers (Malaysia, Singapore, Timor-Leste, ...).
+const COUNTRY_CODE = "ID";
+const COUNTRY_BOX = "94.7,-11.2,141.1,6.3";
+const MAX_SUGGESTIONS = 5;
+
 // ---------- Suggestions ----------
 
-// A short readable label like "Monas Park, Jakarta, Indonesia"
+// A short readable label like "Monas Park, Jakarta, Java" (no country: it's always Indonesia)
 function placeLabel(props) {
     const street = [props.street, props.housenumber].filter(Boolean).join(" ");
-    const parts = [props.name, street, props.city || props.district, props.state, props.country];
+    const parts = [props.name, street, props.city || props.district, props.state];
     const unique = [];
     parts.forEach(part => {
         if (part && !unique.includes(part)) unique.push(part);
     });
     let label = unique.join(", ");
     while (label.length > MAX_LOCATION_CHARS && unique.length > 1) {
-        unique.splice(unique.length - 2, 1); // drop the part before the country first
+        unique.splice(unique.length - 2, 1); // drop the part before the province first
         label = unique.join(", ");
     }
     return label.slice(0, MAX_LOCATION_CHARS);
 }
 
 async function searchPlaces(text, signal) {
-    const url = `${SEARCH_URL}?q=${encodeURIComponent(text)}&limit=5`;
+    // Ask for extra results, since some may be dropped below
+    const url = `${SEARCH_URL}?q=${encodeURIComponent(text)}&limit=10&bbox=${COUNTRY_BOX}`;
     const response = await fetch(url, { signal });
     if (!response.ok) throw new Error("search failed: " + response.status);
     const data = await response.json();
     const seen = new Set();
     return (data.features || [])
+        .filter(f => f.properties && f.properties.countrycode === COUNTRY_CODE)
         .map(f => ({
             label: placeLabel(f.properties || {}),
             lng: f.geometry.coordinates[0],
@@ -41,7 +49,8 @@ async function searchPlaces(text, signal) {
             if (!place.label || seen.has(place.label)) return false;
             seen.add(place.label);
             return true;
-        });
+        })
+        .slice(0, MAX_SUGGESTIONS);
 }
 
 // Turn a text input into a search box with suggestions.
