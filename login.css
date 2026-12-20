@@ -301,6 +301,21 @@ button:focus-visible {
     display: none;
 }
 
+.form-message {
+    color: #7dffa8;
+}
+
+.form-message.error {
+    color: #ff8080;
+}
+
+button[type="submit"]:disabled {
+    opacity: 0.6;
+    cursor: wait;
+    transform: none;
+    box-shadow: none;
+}
+
 p {
     font-size: 14px;
     text-align: center;

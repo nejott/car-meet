@@ -19,16 +19,7 @@ document.querySelectorAll('a[data-target]').forEach(link => {
     });
 });
 
-// No backend yet: stop the page from reloading and tell the user
-document.querySelectorAll('.form-box form').forEach(form => {
-    form.addEventListener('submit', function (e) {
-        e.preventDefault();
-        const message = form.querySelector('.form-message');
-        if (message) {
-            message.textContent = 'Accounts are not available yet. Check back soon!';
-        }
-    });
-});
+// Login and register submits are handled by auth.js (Firebase)
 
 // Show/Hide buttons: each one names its password field in data-for
 document.querySelectorAll('.toggle-password').forEach(toggle => {

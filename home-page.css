@@ -69,6 +69,38 @@ body {
     box-shadow: 0 5px 15px rgba(255, 46, 46, 0.4);
 }
 
+/* Make the hidden attribute win over display rules like .login-btn's */
+[hidden] {
+    display: none !important;
+}
+
+/* Signed-in user: name + Log out (shown by auth.js) */
+.nav-user {
+    display: flex;
+    align-items: center;
+    gap: 15px;
+}
+
+.nav-user-name {
+    color: #fff;
+    font-weight: 600;
+    max-width: 200px;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+@media (max-width: 480px) {
+    .nav-user {
+        gap: 8px;
+    }
+
+    .nav-user-name {
+        max-width: 100px;
+        font-size: 12px;
+    }
+}
+
 /* ===== HOME PAGE ===== */
 .home-page {
     min-height: 100vh;
