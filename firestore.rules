@@ -114,9 +114,11 @@ service cloud.firestore {
         && value.matches('data:image/jpeg;base64,[A-Za-z0-9+/]+=*');
     }
 
+    // nameLower: the name in lower case, used to search members by name.
     function isValidProfile(data) {
-      return data.keys().hasOnly(['name', 'bio', 'photo', 'createdAt', 'updatedAt'])
+      return data.keys().hasOnly(['name', 'nameLower', 'bio', 'photo', 'createdAt', 'updatedAt'])
         && isText(data.name, 1, 50)
+        && (!('nameLower' in data) || data.nameLower == data.name.lower())
         && isText(data.bio, 0, 300)
         && (!('photo' in data) || isAvatar(data.photo))
         && data.updatedAt == request.time;
@@ -141,6 +143,37 @@ service cloud.firestore {
 
       // People can delete their own profile (used when deleting an account).
       allow delete: if signedIn() && request.auth.uid == userId;
+
+      // users/{userId}/following/{otherId}: userId follows otherId.
+      // users/{otherId}/followers/{userId}: the same follow, seen from the other side.
+      // follows.js always writes both together; each checks that the other is written too.
+      match /following/{otherId} {
+        allow read: if true;
+
+        allow create: if signedIn()
+          && request.auth.uid == userId
+          && otherId != userId
+          && exists(/databases/$(database)/documents/users/$(otherId))
+          && existsAfter(/databases/$(database)/documents/users/$(otherId)/followers/$(userId))
+          && request.resource.data.keys().hasOnly(['followedAt'])
+          && request.resource.data.followedAt == request.time;
+
+        // The follower can unfollow; the person followed can remove them (also used when deleting an account).
+        allow delete: if signedIn() && (request.auth.uid == userId || request.auth.uid == otherId);
+      }
+
+      match /followers/{followerId} {
+        allow read: if true;
+
+        allow create: if signedIn()
+          && request.auth.uid == followerId
+          && followerId != userId
+          && existsAfter(/databases/$(database)/documents/users/$(followerId)/following/$(userId))
+          && request.resource.data.keys().hasOnly(['followedAt'])
+          && request.resource.data.followedAt == request.time;
+
+        allow delete: if signedIn() && (request.auth.uid == userId || request.auth.uid == followerId);
+      }
     }
 
     // Everything else is locked.

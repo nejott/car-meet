@@ -153,7 +153,7 @@ function renderCards() {
 
         const body = el("span", "event-body");
         const attending = el("span", "event-attending");
-        attending.append("👥 ", el("span", "event-count", countText(meet.id)), " attending");
+        attending.append(el("span", "event-count", countText(meet.id)), " attending");
 
         const joined = el("span", "event-joined", "✓ You're going");
         joined.hidden = !hasJoined(meet.id);
@@ -161,8 +161,8 @@ function renderCards() {
         body.append(
             el("span", "event-title", meet.title),
             el("span", "event-type", meet.type),
-            el("span", "event-meta", "📅 " + formatWhen(meet.startsAt)),
-            el("span", "event-meta", "📍 " + meet.location),
+            el("span", "event-meta", formatWhen(meet.startsAt)),
+            el("span", "event-meta", meet.location),
             el("span", "event-host", "Hosted by " + meet.creatorName),
             attending,
             joined

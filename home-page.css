@@ -238,6 +238,262 @@ body {
     }
 }
 
+/* ===== FRIENDS (button and panel in the nav bar; run by friends.js) ===== */
+.nav-user {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+}
+
+.friends-menu {
+    position: relative;
+}
+
+.friends-btn {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    width: 44px;
+    height: 44px;
+    padding: 0;
+    background: rgba(var(--secondary-rgb), 0.05);
+    border: 1px solid rgba(var(--accent-rgb), 0.3);
+    border-radius: 50%;
+    color: var(--secondary);
+    cursor: pointer;
+    transition: background 0.2s, border-color 0.2s, color 0.2s;
+}
+
+.friends-btn:hover,
+.friends-btn[aria-expanded="true"] {
+    background: rgba(var(--accent-rgb), 0.12);
+    border-color: var(--accent);
+    color: var(--accent);
+}
+
+.friends-btn:focus-visible {
+    outline: 2px solid var(--secondary);
+    outline-offset: 2px;
+}
+
+.friends-panel {
+    position: absolute;
+    top: calc(100% + 10px);
+    right: 0;
+    width: 340px;
+    max-height: min(480px, calc(100vh - 100px));
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+    padding: 12px;
+    background: var(--surface);
+    border: 1px solid rgba(var(--accent-rgb), 0.3);
+    border-radius: 12px;
+    box-shadow: 0 15px 40px rgba(0, 0, 0, 0.5);
+    animation: fadeIn 0.15s ease;
+    z-index: 150;
+}
+
+.friends-search {
+    width: 100%;
+    padding: 10px 12px;
+    background: rgba(var(--secondary-rgb), 0.05);
+    border: 1px solid rgba(var(--accent-rgb), 0.3);
+    border-radius: 8px;
+    color: var(--secondary);
+    font: inherit;
+    font-size: 14px;
+    outline: none;
+    color-scheme: dark;
+}
+
+.friends-search:focus {
+    border-color: var(--accent);
+}
+
+.friends-search::placeholder {
+    color: rgba(var(--secondary-rgb), 0.45);
+}
+
+.friends-tabs {
+    display: flex;
+    gap: 4px;
+    padding: 3px;
+    background: rgba(var(--secondary-rgb), 0.04);
+    border-radius: 8px;
+}
+
+/* While searching, the results replace the tabs */
+.friends-panel.is-searching .friends-tabs {
+    display: none;
+}
+
+.friends-tab {
+    flex: 1;
+    padding: 7px 8px;
+    background: none;
+    border: none;
+    border-radius: 6px;
+    color: rgba(var(--secondary-rgb), 0.65);
+    font: inherit;
+    font-size: 13px;
+    font-weight: 600;
+    cursor: pointer;
+}
+
+.friends-tab.is-selected {
+    background: rgba(var(--accent-rgb), 0.15);
+    color: var(--secondary);
+}
+
+.friends-tab-count {
+    color: var(--accent);
+}
+
+.friends-list {
+    overflow-y: auto;
+    overscroll-behavior: contain;
+    scrollbar-width: thin;
+    scrollbar-color: rgba(var(--accent-rgb), 0.5) transparent;
+    min-height: 60px;
+}
+
+.friends-status {
+    padding: 18px 8px;
+    font-size: 13px;
+    color: rgba(var(--secondary-rgb), 0.6);
+    text-align: center;
+}
+
+.friends-row {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    padding: 6px 4px;
+    border-radius: 8px;
+}
+
+.friends-row:hover {
+    background: rgba(var(--accent-rgb), 0.06);
+}
+
+.friends-person {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    flex: 1;
+    min-width: 0;
+    color: var(--secondary);
+    text-decoration: none;
+}
+
+.friends-person:hover .friends-name {
+    color: var(--accent);
+}
+
+.friends-avatar {
+    width: 36px;
+    height: 36px;
+    flex-shrink: 0;
+    border-radius: 50%;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    background: linear-gradient(135deg, var(--accent), var(--accent-dark));
+    color: var(--on-accent);
+    font-size: 12px;
+    font-weight: 700;
+    object-fit: cover;
+}
+
+.friends-name {
+    font-size: 14px;
+    font-weight: 600;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.friends-you {
+    font-size: 12px;
+    color: rgba(var(--secondary-rgb), 0.5);
+    padding-right: 8px;
+}
+
+/* Follow / Following (friends panel and profile pages) */
+.follow-btn {
+    flex-shrink: 0;
+    padding: 6px 14px;
+    background: var(--accent);
+    border: 1px solid var(--accent);
+    border-radius: 999px;
+    color: var(--on-accent);
+    font: inherit;
+    font-size: 13px;
+    font-weight: 700;
+    text-decoration: none;
+    cursor: pointer;
+    transition: background 0.2s, color 0.2s, border-color 0.2s;
+}
+
+.follow-btn:hover {
+    background: var(--accent-light);
+    border-color: var(--accent-light);
+}
+
+.follow-btn.is-following {
+    background: transparent;
+    border-color: rgba(var(--secondary-rgb), 0.3);
+    color: var(--secondary);
+}
+
+.follow-btn.is-following:hover {
+    border-color: var(--danger);
+    color: var(--danger);
+}
+
+.follow-btn:disabled {
+    opacity: 0.6;
+    cursor: default;
+}
+
+.follow-slot .follow-btn {
+    padding: 10px 26px;
+    font-size: 15px;
+}
+
+.profile-hero-follows {
+    display: flex;
+    gap: 16px;
+    margin-top: 6px;
+    font-size: 14px;
+    color: rgba(var(--secondary-rgb), 0.65);
+}
+
+.profile-hero-follows strong {
+    color: var(--secondary);
+}
+
+@media (max-width: 480px) {
+    .nav-user {
+        gap: 6px;
+    }
+
+    .friends-btn {
+        width: 40px;
+        height: 40px;
+    }
+
+    /* Full width under the nav bar on phones */
+    .friends-panel {
+        position: fixed;
+        top: 76px;
+        left: 10px;
+        right: 10px;
+        width: auto;
+    }
+}
+
 /* ===== HOME PAGE ===== */
 .home-page {
     min-height: 100vh;
@@ -1081,8 +1337,10 @@ img.event-picture {
     z-index: 50;
     display: flex;
     align-items: center;
-    gap: 8px;
-    padding: 12px 20px;
+    justify-content: center;
+    width: 58px;
+    height: 58px;
+    padding: 0;
     background: rgba(var(--surface-2-rgb), 0.92);
     color: var(--secondary);
     border: 1px solid rgba(var(--accent-rgb), 0.5);
@@ -1097,7 +1355,7 @@ img.event-picture {
 }
 
 .weather-fab span {
-    font-size: 20px;
+    font-size: 28px;
     line-height: 1;
 }
 
@@ -1288,7 +1546,8 @@ img.event-picture {
     .weather-fab {
         right: 16px;
         bottom: 16px;
-        padding: 10px 16px;
+        width: 52px;
+        height: 52px;
     }
 
     .weather-now-icon {

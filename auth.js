@@ -11,6 +11,7 @@ import {
 import { auth, isConfigured } from "./firebase-init.js";
 import { avatarElement } from "./shared.js";
 import { ensureOwnProfile } from "./profiles.js";
+import { setupFriendsPanel } from "./friends.js";
 
 // ---------- Messages ----------
 
@@ -133,7 +134,26 @@ if (loginForm && registerForm) {
 const NAV_HTML = `
     <a href="index.html" class="nav-logo-link">NGEBUT</a>
     <a href="login.html" class="login-btn" id="nav-login" hidden>Login</a>
-    <div class="profile-menu" id="nav-user" hidden>
+    <div class="nav-user" id="nav-user" hidden>
+        <div class="friends-menu">
+            <button type="button" class="friends-btn" id="friends-btn" aria-label="Friends" title="Friends"
+                    aria-expanded="false" aria-controls="friends-panel">
+                <svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true" fill="none" stroke="currentColor"
+                     stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                    <path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/>
+                    <path d="M22 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/>
+                </svg>
+            </button>
+            <div class="friends-panel" id="friends-panel" role="dialog" aria-label="Friends" hidden>
+                <input type="search" class="friends-search" placeholder="Find members by name" aria-label="Find members by name" autocomplete="off" maxlength="50">
+                <div class="friends-tabs" role="tablist">
+                    <button type="button" class="friends-tab is-selected" role="tab" data-tab="following" aria-selected="true">Following <span class="friends-tab-count"></span></button>
+                    <button type="button" class="friends-tab" role="tab" data-tab="followers" aria-selected="false">Followers <span class="friends-tab-count"></span></button>
+                </div>
+                <div class="friends-list" aria-live="polite"></div>
+            </div>
+        </div>
+        <div class="profile-menu" id="profile-menu">
         <button type="button" class="profile-btn" id="profile-btn" aria-expanded="false" aria-controls="profile-dropdown">
             <span class="profile-avatar" id="nav-avatar" aria-hidden="true"></span>
             <span class="profile-name" id="nav-user-name"></span>
@@ -147,6 +167,7 @@ const NAV_HTML = `
             <a href="profile.html" class="dropdown-item">👤 My profile</a>
             <a href="settings.html" class="dropdown-item">⚙️ Settings</a>
             <button type="button" class="dropdown-item dropdown-logout" id="logout-btn">↪ Log out</button>
+        </div>
         </div>
     </div>`;
 
@@ -180,7 +201,7 @@ if (navbar) {
         if (link.getAttribute("href") === page && !location.search) link.setAttribute("aria-current", "page");
     });
 
-    const userBox = document.getElementById("nav-user");
+    const userBox = document.getElementById("profile-menu");
     const profileButton = document.getElementById("profile-btn");
     const dropdown = document.getElementById("profile-dropdown");
 
@@ -203,6 +224,16 @@ if (navbar) {
     });
 
     document.getElementById("logout-btn").addEventListener("click", logOut);
+
+    // Friends panel: opening it closes the profile menu, and the other way round
+    const friendsButton = document.getElementById("friends-btn");
+    const friends = setupFriendsPanel({
+        button: friendsButton,
+        panel: document.getElementById("friends-panel"),
+        getUser: () => auth && auth.currentUser
+    });
+    friendsButton.addEventListener("click", () => setDropdown(false));
+    profileButton.addEventListener("click", () => friends.close());
 
     if (auth) {
         onAuthStateChanged(auth, async user => {

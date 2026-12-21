@@ -118,7 +118,7 @@ form.addEventListener("submit", async e => {
     saveButton.disabled = true;
     showMessage("");
     try {
-        const changes = { name, bio, updatedAt: serverTimestamp() };
+        const changes = { name, nameLower: name.toLowerCase(), bio, updatedAt: serverTimestamp() };
         if (avatarChanged) changes.photo = pendingAvatar || deleteField();
         await updateDoc(doc(db, "users", user.uid), changes);
 

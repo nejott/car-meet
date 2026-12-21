@@ -56,7 +56,21 @@ async function deleteEverything(user) {
         }
     });
 
-    // 3. Your public profile
+    // 3. Who you follow and who follows you, on both sides
+    const [following, followers] = await Promise.all([
+        getDocs(collection(db, "users", user.uid, "following")),
+        getDocs(collection(db, "users", user.uid, "followers"))
+    ]);
+    following.docs.forEach(f => {
+        writes.push(batch => batch.delete(f.ref));
+        writes.push(batch => batch.delete(doc(db, "users", f.id, "followers", user.uid)));
+    });
+    followers.docs.forEach(f => {
+        writes.push(batch => batch.delete(f.ref));
+        writes.push(batch => batch.delete(doc(db, "users", f.id, "following", user.uid)));
+    });
+
+    // 4. Your public profile
     writes.push(batch => batch.delete(doc(db, "users", user.uid)));
 
     await commitInChunks(writes);

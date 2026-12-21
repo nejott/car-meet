@@ -1,6 +1,7 @@
-// Public profiles, one per user: users/{uid} = { name, bio, photo?, createdAt, updatedAt }
+// Public profiles, one per user: users/{uid} = { name, nameLower, bio, photo?, createdAt, updatedAt }
+// nameLower is the name in lower case, for searching members by name (see follows.js).
 // Anyone can read them; only the owner can change theirs (see firestore.rules).
-import { doc, getDoc, setDoc, serverTimestamp } from "https://www.gstatic.com/firebasejs/13.5.1/firebase-firestore.js";
+import { doc, getDoc, setDoc, updateDoc, serverTimestamp } from "https://www.gstatic.com/firebasejs/13.5.1/firebase-firestore.js";
 import { db } from "./firebase-init.js";
 import { isPhotoUrl } from "./shared.js";
 
@@ -41,12 +42,18 @@ export async function ensureOwnProfile(user) {
     const ref = doc(db, "users", user.uid);
     const snap = await getDoc(ref);
     if (snap.exists()) {
-        const profile = toProfile(user.uid, snap.data({ serverTimestamps: "estimate" }));
+        const data = snap.data({ serverTimestamps: "estimate" });
+        const profile = toProfile(user.uid, data);
         rememberProfile(profile);
+        // Profiles made before name search existed: add the search name so others can find you
+        if (typeof data.name === "string" && data.nameLower !== data.name.toLowerCase()) {
+            updateDoc(ref, { nameLower: data.name.toLowerCase(), updatedAt: serverTimestamp() })
+                .catch(error => console.error(error));
+        }
         return profile;
     }
     const name = (user.displayName || "Member").trim().slice(0, 50) || "Member";
-    await setDoc(ref, { name, bio: "", createdAt: serverTimestamp(), updatedAt: serverTimestamp() });
+    await setDoc(ref, { name, nameLower: name.toLowerCase(), bio: "", createdAt: serverTimestamp(), updatedAt: serverTimestamp() });
     const profile = { uid: user.uid, name, bio: "", photo: null, createdAt: new Date() };
     rememberProfile(profile);
     return profile;

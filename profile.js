@@ -14,6 +14,7 @@ import {
 import { auth, db } from "./firebase-init.js";
 import { MAX_DURATION_HOURS, el, formatWhen, meetFromDoc, hasEnded, meetPicture, avatarElement } from "./shared.js";
 import { getProfile, ensureOwnProfile } from "./profiles.js";
+import { countFollows, isFollowing, followButton } from "./follows.js";
 
 const requestedUid = new URLSearchParams(location.search).get("uid");
 const hostingList = document.getElementById("hosting-list");
@@ -29,8 +30,8 @@ function meetRow(meet) {
     const info = el("span", "meet-row-info");
     info.append(
         el("span", "meet-row-title", meet.title),
-        el("span", "meet-row-meta", "📅 " + formatWhen(meet.startsAt)),
-        el("span", "meet-row-meta", "📍 " + meet.location)
+        el("span", "meet-row-meta", formatWhen(meet.startsAt)),
+        el("span", "meet-row-meta", meet.location)
     );
 
     row.append(meetPicture(meet, "meet-row-picture"), info, el("span", "meet-row-badge", ended ? "Ended" : meet.type));
@@ -62,6 +63,41 @@ function sortForProfile(meets) {
     return [...upcoming, ...ended];
 }
 
+function setFollowerCount(n) {
+    document.getElementById("followers-count").textContent = String(n);
+    document.getElementById("followers-word").textContent = n === 1 ? "follower" : "followers";
+}
+
+// Follower counts, and a Follow button on other people's profiles
+async function showFollows(uid, user, isOwn) {
+    const slot = document.getElementById("follow-slot");
+    try {
+        const [counts, following] = await Promise.all([
+            countFollows(uid),
+            user && !isOwn ? isFollowing(user.uid, uid) : false
+        ]);
+        let followers = counts.followers;
+        setFollowerCount(followers);
+        document.getElementById("following-count").textContent = String(counts.following);
+        document.getElementById("hero-follows").hidden = false;
+
+        if (isOwn) return;
+        if (!user) {
+            const login = el("a", "follow-btn", "Follow");
+            login.href = "login.html";
+            login.title = "Log in to follow";
+            slot.replaceChildren(login);
+            return;
+        }
+        slot.replaceChildren(followButton(user.uid, uid, following, nowFollowing => {
+            followers += nowFollowing ? 1 : -1;
+            setFollowerCount(followers);
+        }));
+    } catch (error) {
+        console.error(error); // the profile still shows without them
+    }
+}
+
 async function showProfile(uid, user) {
     const isOwn = Boolean(user && user.uid === uid);
 
@@ -87,6 +123,7 @@ async function showProfile(uid, user) {
             "Member since " + profile.createdAt.toLocaleDateString(undefined, { month: "long", year: "numeric" });
     }
     document.getElementById("edit-profile-link").hidden = !isOwn;
+    if (profile) showFollows(uid, user, isOwn); // runs alongside the rest
 
     // Bio
     const bio = profile && profile.bio.trim();
