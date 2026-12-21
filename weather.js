@@ -122,6 +122,37 @@ function showStatus(text, isError = false) {
     body.replaceChildren(el("p", "weather-status" + (isError ? " error" : ""), text));
 }
 
+// "💧 40%" with the drop as a silhouette (empty when there's no figure)
+function rainLabel(rain) {
+    const label = el("span", "weather-hour-rain");
+    if (rain !== null) label.append(emoji("💧"), `${rain}%`);
+    return label;
+}
+
+function emoji(char) {
+    const span = el("span", "emoji", char);
+    span.setAttribute("aria-hidden", "true");
+    return span;
+}
+
+// The place name under the title, with a pin when it's the visitor's own location
+function setPlaceLabel(text, pin) {
+    placeLabel.replaceChildren(...(pin ? [emoji("📍"), " "] : []), text);
+}
+
+// Grey placeholders shaped like the forecast while it loads
+function showSkeleton() {
+    const hero = el("div", "weather-now");
+    hero.setAttribute("aria-hidden", "true");
+    const lines = el("div", "skeleton-lines");
+    lines.append(el("span", "skeleton skeleton-line weather-skeleton-temp"), el("span", "skeleton skeleton-line w-40"), el("span", "skeleton skeleton-line w-60"));
+    hero.append(el("span", "skeleton skeleton-circle weather-skeleton-icon"), lines);
+    const hours = el("div", "weather-hours");
+    hours.setAttribute("aria-hidden", "true");
+    for (let i = 0; i < HOURS_SHOWN; i++) hours.append(el("span", "skeleton weather-skeleton-hour"));
+    body.replaceChildren(hero, el("h3", "weather-heading", "Next 12 hours"), hours);
+}
+
 function renderForecast(data) {
     const now = data.current;
     const current = describe(now.weather_code, now.is_day);
@@ -157,7 +188,7 @@ function renderForecast(data) {
             el("span", "weather-hour-time", n === 0 ? "Now" : time.slice(11, 16)),
             el("span", "weather-hour-icon", look.icon),
             el("span", "weather-hour-temp", temp(hourly.temperature_2m[i])),
-            el("span", "weather-hour-rain", rain === null ? "" : `💧${rain}%`)
+            rainLabel(rain)
         );
         hours.append(hour);
     });
@@ -171,8 +202,8 @@ function renderForecast(data) {
 
 async function showPlace(newPlace) {
     place = newPlace;
-    placeLabel.textContent = (place.mine ? "📍 " : "") + (place.label || "Your location");
-    showStatus("Loading the forecast…");
+    setPlaceLabel(place.label || "Your location", place.mine);
+    showSkeleton();
     try {
         const data = await getForecast(place.lat, place.lng);
         if (place === newPlace) renderForecast(data);
@@ -186,7 +217,7 @@ async function useMyLocation() {
     if (busy) return;
     busy = true;
     locateButton.disabled = true;
-    placeLabel.textContent = "📍 Finding your location…";
+    setPlaceLabel("Finding your location…", true);
     showStatus("Your browser may ask if NGEBUT can use your location. It's only used to get the forecast.");
     try {
         const { lat, lng } = await locate();
@@ -195,13 +226,14 @@ async function useMyLocation() {
         // Look up the area's name while the forecast loads
         mine.label = await placeName(lat, lng).catch(() => "") || "Your location";
         if (place === mine) {
-            placeLabel.textContent = "📍 " + mine.label;
+            setPlaceLabel(mine.label, true);
             savePlace({ lat: Number(lat.toFixed(2)), lng: Number(lng.toFixed(2)), label: mine.label, mine: true });
         }
         await shown;
     } catch (error) {
         if (error.code !== 1) console.error(error); // 1: the visitor said no, which is fine
-        placeLabel.textContent = place ? (place.mine ? "📍 " : "") + place.label : "No location yet";
+        if (place) setPlaceLabel(place.label, place.mine);
+        else setPlaceLabel("No location yet", false);
         if (error.code === 1) {
             showStatus("Location access is blocked. Allow it in your browser's site settings, "
                 + "or search for a city below.", true);

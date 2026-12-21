@@ -1,4 +1,5 @@
 @import url('https://fonts.googleapis.com/css2?family=Saira:ital,wght@0,100..900;1,100..900&display=swap');
+@import url('https://fonts.googleapis.com/css2?family=Archivo:ital,wdth,wght@1,100..125,900&text=NGEBUT&display=swap'); /* logo only: a free look-alike of Hagrid Heavy Italic */
 
 /* ===== COLOR PALETTE: change the site's colors here ===== */
 :root {
@@ -22,6 +23,45 @@
 
     --danger: #FF6B7A;          /* delete, cancel, errors */
     --danger-rgb: 255, 107, 122;
+    --success: #7DFFA8;         /* "You're going", saved messages */
+    --rain: #8CC8FF;            /* chance of rain in the weather popup */
+    --danger-bg: rgba(60, 10, 20, 0.35);
+    --backdrop: rgba(0, 0, 0, 0.8);   /* dims the page behind popups */
+    --map-filter: invert(1) hue-rotate(180deg) brightness(0.95) contrast(0.9); /* darkens map tiles */
+    --emoji-filter: brightness(0) invert(1); /* emojis as white silhouettes */
+    color-scheme: dark;
+}
+
+/* Light mode: the same names with light values (theme.js sets data-theme on <html>) */
+:root[data-theme="light"] {
+    --main: #F4F7FB;
+    --main-rgb: 244, 247, 251;
+    --main-deep: #E6ECF4;
+    --main-glow: #FFFFFF;
+    --surface: #FFFFFF;
+    --surface-rgb: 255, 255, 255;
+    --surface-2: #EEF3F9;
+    --surface-2-rgb: 238, 243, 249;
+
+    --secondary: #0A1428;
+    --secondary-rgb: 10, 20, 40;
+
+    --accent: #0089C2;          /* deeper cyan: readable on white */
+    --accent-rgb: 0, 137, 194;
+    --accent-dark: #006E9E;
+    --accent-light: #00A8E8;
+    --on-accent: #FFFFFF;
+
+    --danger: #D93A4A;
+    --danger-rgb: 217, 58, 74;
+
+    --success: #138A4B;
+    --rain: #1D6FB8;
+    --danger-bg: rgba(217, 58, 74, 0.08);
+    --backdrop: rgba(10, 20, 40, 0.45);
+    --map-filter: none;
+    --emoji-filter: brightness(0) opacity(0.8); /* dark silhouettes */
+    color-scheme: light;
 }
 
 * {
@@ -82,10 +122,13 @@ body::before {
 
 .nav-logo,
 .nav-logo-link {
-    font-size: 24px;
+    font-family: "Archivo", "Saira", sans-serif;
+    font-size: 26px;
     font-weight: 900;
+    font-style: italic;
+    font-stretch: 118%;
     color: var(--accent);
-    letter-spacing: 2px;
+    letter-spacing: 0.5px;
     text-transform: uppercase;
     text-decoration: none;
     transition: color 0.3s;
@@ -304,7 +347,7 @@ button:focus-visible {
 }
 
 .form-message {
-    color: #7dffa8;
+    color: var(--success);
 }
 
 .form-message.error {
@@ -350,6 +393,60 @@ p a:hover {
 
 p a:hover::after {
     width: 100%;
+}
+
+/* ===== TOP BAR: right side, light/dark switch (theme.js) ===== */
+.nav-right {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+}
+
+.theme-toggle {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    width: 44px;
+    height: 44px;
+    padding: 0;
+    background: rgba(var(--secondary-rgb), 0.05);
+    border: 1px solid rgba(var(--accent-rgb), 0.3);
+    border-radius: 50%;
+    color: var(--secondary);
+    cursor: pointer;
+    transition: background 0.2s, border-color 0.2s, color 0.2s;
+}
+
+.theme-toggle:hover {
+    background: rgba(var(--accent-rgb), 0.12);
+    border-color: var(--accent);
+    color: var(--accent);
+}
+
+.theme-toggle:focus-visible {
+    outline: 2px solid var(--secondary);
+    outline-offset: 2px;
+}
+
+/* Dark mode shows a sun (switch to light), light mode a moon */
+.theme-toggle .icon-moon,
+:root[data-theme="light"] .theme-toggle .icon-sun {
+    display: none;
+}
+
+:root[data-theme="light"] .theme-toggle .icon-moon {
+    display: block;
+}
+
+@media (max-width: 480px) {
+    .nav-right {
+        gap: 6px;
+    }
+
+    .theme-toggle {
+        width: 40px;
+        height: 40px;
+    }
 }
 
 /* ===== RESPONSIVE ===== */

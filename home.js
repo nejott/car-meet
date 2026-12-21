@@ -26,6 +26,7 @@ import {
     MAX_DURATION_HOURS,
     el,
     formatWhen,
+    dateParts,
     formatDuration,
     meetFromDoc,
     hasEnded,
@@ -66,6 +67,10 @@ const joinMessage = document.getElementById("join-message");
 const cancelMeetButton = document.getElementById("cancel-meet-btn");
 const editMeetButton = document.getElementById("edit-meet-btn");
 const hostActions = document.getElementById("host-actions");
+const hostButtons = document.getElementById("host-buttons");
+const cancelConfirm = document.getElementById("cancel-confirm");
+const cancelKeepButton = document.getElementById("cancel-keep");
+const cancelYesButton = document.getElementById("cancel-yes");
 const createButton = document.getElementById("create-meet-btn");
 const createDialog = document.getElementById("create-dialog");
 const createForm = document.getElementById("create-form");
@@ -113,6 +118,13 @@ function loadProfiles(uids) {
     });
 }
 
+// An emoji shown as a plain silhouette (see .emoji in home-page.css)
+function emoji(char) {
+    const span = el("span", "emoji", char);
+    span.setAttribute("aria-hidden", "true");
+    return span;
+}
+
 // "2025-01-31T18:30" in local time, for datetime-local inputs
 function toLocalInputValue(date) {
     const pad = n => String(n).padStart(2, "0");
@@ -123,9 +135,11 @@ function toLocalInputValue(date) {
 
 function renderCards() {
     grid.replaceChildren();
+    grid.removeAttribute("aria-busy");
 
     if (meetsState === "loading") {
-        grid.append(el("p", "grid-status", "Loading meets…"));
+        grid.setAttribute("aria-busy", "true");
+        for (let i = 0; i < 6; i++) grid.append(skeletonCard());
         return;
     }
     if (meetsState === "error") {
@@ -146,32 +160,80 @@ function renderCards() {
         return;
     }
 
-    meets.forEach(meet => {
-        const card = el("button", "event-card");
-        card.type = "button";
-        card.dataset.id = meet.id;
+    meets.forEach(meet => grid.append(meetCard(meet)));
+}
 
-        const body = el("span", "event-body");
-        const attending = el("span", "event-attending");
-        attending.append(el("span", "event-count", countText(meet.id)), " attending");
+// One meet: photo with the type on it, a calendar block, title / time / place, then host and how many are going
+function meetCard(meet) {
+    const card = el("button", "event-card");
+    card.type = "button";
+    card.dataset.id = meet.id;
 
-        const joined = el("span", "event-joined", "✓ You're going");
-        joined.hidden = !hasJoined(meet.id);
+    const media = el("span", "event-media");
+    media.append(meetPicture(meet, "event-picture"), el("span", "event-type", meet.type));
 
-        body.append(
-            el("span", "event-title", meet.title),
-            el("span", "event-type", meet.type),
-            el("span", "event-meta", formatWhen(meet.startsAt)),
-            el("span", "event-meta", meet.location),
-            el("span", "event-host", "Hosted by " + meet.creatorName),
-            attending,
-            joined
-        );
+    const date = dateParts(meet.startsAt);
+    const calendar = el("span", "event-date");
+    calendar.append(el("span", "event-month", date.month), el("span", "event-day", date.day));
+    const info = el("span", "event-info");
+    info.append(
+        el("span", "event-title", meet.title),
+        el("span", "event-when", date.when),
+        el("span", "event-location", meet.location)
+    );
+    const body = el("span", "event-body");
+    body.append(calendar, info);
 
-        card.append(meetPicture(meet, "event-picture"), body);
-        card.addEventListener("click", () => openMeet(meet.id));
-        grid.append(card);
-    });
+    const host = el("span", "event-host");
+    host.append(hostAvatar(meet), el("span", "event-host-name", meet.creatorName));
+    const attending = el("span", "event-attending");
+    attending.append(el("span", "event-count", countText(meet.id)), " going");
+    const joined = el("span", "event-joined", "✓ Going");
+    joined.hidden = !hasJoined(meet.id);
+    const stats = el("span", "event-stats");
+    stats.append(attending, joined);
+    const footer = el("span", "event-footer");
+    footer.append(host, stats);
+
+    card.append(media, body, footer);
+    card.addEventListener("click", () => openMeet(meet.id));
+    return card;
+}
+
+// The host's picture (initials until their profile has loaded)
+function hostAvatar(meet) {
+    const uid = meet.createdBy;
+    const profile = profiles[uid];
+    const avatar = avatarElement({ name: meet.creatorName, photo: profile && profile.photo }, "event-host-avatar");
+    avatar.setAttribute("aria-hidden", "true");
+    if (uid && !(uid in profiles) && !loadingProfiles.has(uid)) {
+        loadingProfiles.add(uid);
+        getProfile(uid).then(loaded => {
+            profiles[uid] = loaded;
+            loadingProfiles.delete(uid);
+            if (!loaded || !loaded.photo) return;
+            meets.filter(m => m.createdBy === uid).forEach(m => {
+                const old = grid.querySelector(`[data-id="${CSS.escape(m.id)}"] .event-host-avatar`);
+                if (old) old.replaceWith(hostAvatar(m));
+            });
+            if (openMeetId) renderDialog();
+        });
+    }
+    return avatar;
+}
+
+// A grey placeholder shaped like a card, shown while meets load
+function skeletonCard() {
+    const card = el("div", "event-card is-skeleton");
+    card.setAttribute("aria-hidden", "true");
+    const body = el("span", "event-body");
+    const info = el("span", "event-info skeleton-lines");
+    info.append(el("span", "skeleton skeleton-line w-80"), el("span", "skeleton skeleton-line w-40"), el("span", "skeleton skeleton-line w-60"));
+    body.append(el("span", "skeleton skeleton-date"), info);
+    const footer = el("span", "event-footer");
+    footer.append(el("span", "skeleton skeleton-line w-30"), el("span", "skeleton skeleton-line w-20"));
+    card.append(el("span", "skeleton skeleton-picture"), body, footer);
+    return card;
 }
 
 function updateCard(meetId) {
@@ -224,7 +286,7 @@ function renderDialog() {
         avatars.append(el("p", "attendees-empty", "Couldn't load who's going right now."));
     } else if (!list) {
         title.textContent = "Attendees";
-        avatars.append(el("p", "attendees-empty", "Loading…"));
+        for (let i = 0; i < 4; i++) avatars.append(el("span", "skeleton skeleton-circle attendee-skeleton"));
     } else if (list.length === 0) {
         title.textContent = "Attendees (0)";
         avatars.append(el("p", "attendees-empty", "No one yet. Be the first!"));
@@ -253,6 +315,9 @@ function renderDialog() {
     hostActions.hidden = !isHost(meet);
     cancelMeetButton.disabled = saving;
     editMeetButton.disabled = saving;
+    cancelKeepButton.disabled = saving;
+    cancelYesButton.disabled = saving;
+    cancelYesButton.textContent = saving ? "Cancelling…" : "Yes, cancel meet";
     updateJoinButton();
 }
 
@@ -317,7 +382,7 @@ joinButton.addEventListener("click", async () => {
     try {
         if (action === "join") {
             await setDoc(ref, { name: userName(), joinedAt: serverTimestamp() });
-            joinMessage.textContent = "You're in! See you there 🚗";
+            joinMessage.replaceChildren("You're in! See you there ", emoji("🚗"));
         } else if (action === "leave") {
             await deleteDoc(ref);
             joinMessage.textContent = "You've left this meet.";
@@ -331,11 +396,41 @@ joinButton.addEventListener("click", async () => {
     }
 });
 
-// Host only: delete the meet and everyone's sign-ups for it
-cancelMeetButton.addEventListener("click", async () => {
+// Host only: "Cancel meet" first asks inside the popup; "Yes, cancel meet" does it
+function showCancelConfirm(show) {
+    cancelConfirm.hidden = !show;
+    hostButtons.hidden = show;
+    (show ? cancelKeepButton : cancelMeetButton).focus();
+}
+
+cancelMeetButton.addEventListener("click", () => {
     const meet = meets.find(m => m.id === openMeetId);
     if (!meet || !isHost(meet) || saving) return;
-    if (!confirm(`Cancel "${meet.title}"? It will be removed for everyone.`)) return;
+    joinMessage.textContent = "";
+    showCancelConfirm(true);
+});
+
+cancelKeepButton.addEventListener("click", () => showCancelConfirm(false));
+
+// Escape closes the question first, then the popup. The key itself is caught too, because
+// browsers don't always let a page stop the popup's own "cancel" from closing it.
+dialog.addEventListener("keydown", e => {
+    if (e.key === "Escape" && !cancelConfirm.hidden) {
+        e.preventDefault();
+        showCancelConfirm(false);
+    }
+});
+dialog.addEventListener("cancel", e => {
+    if (!cancelConfirm.hidden) {
+        e.preventDefault();
+        showCancelConfirm(false);
+    }
+});
+
+// Delete the meet and everyone's sign-ups for it
+cancelYesButton.addEventListener("click", async () => {
+    const meet = meets.find(m => m.id === openMeetId);
+    if (!meet || !isHost(meet) || saving) return;
 
     saving = true;
     renderDialog();
@@ -349,6 +444,7 @@ cancelMeetButton.addEventListener("click", async () => {
         dialog.close();
     } catch (error) {
         console.error(error);
+        showCancelConfirm(false);
         joinMessage.textContent = "Couldn't cancel the meet. Please try again.";
     } finally {
         saving = false;
@@ -362,6 +458,8 @@ dialog.addEventListener("click", e => {
 });
 dialog.addEventListener("close", () => {
     openMeetId = null;
+    cancelConfirm.hidden = true;  // start with the normal buttons next time
+    hostButtons.hidden = false;
     mapShownFor = null; // redraw the map at the right size next time
 });
 
@@ -373,10 +471,10 @@ function setPhoto(dataUrl) {
     photoRemove.hidden = !dataUrl;
     if (dataUrl) {
         photoPreview.src = dataUrl;
-        photoPickerText.textContent = "📷 Change photo";
+        photoPickerText.replaceChildren(emoji("📷"), " Change photo");
     } else {
         photoPreview.removeAttribute("src");
-        photoPickerText.textContent = "📷 Add a photo";
+        photoPickerText.replaceChildren(emoji("📷"), " Add a photo");
         photoInput.value = "";
     }
 }
@@ -384,9 +482,8 @@ function setPhoto(dataUrl) {
 function setPlace(place) {
     pickedPlace = place;
     locationHint.classList.toggle("is-pinned", Boolean(place));
-    locationHint.textContent = place
-        ? "📍 Pinned: the meet will show a map."
-        : "Pick one of the suggestions to show the place on a map.";
+    if (place) locationHint.replaceChildren(emoji("📍"), " Pinned: the meet will show a map.");
+    else locationHint.textContent = "Pick one of the suggestions to show the place on a map.";
 }
 
 const placeSearch = attachPlaceSearch(locationInput, setPlace);

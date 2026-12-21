@@ -4,6 +4,7 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>NGEBUT - Profile</title>
+    <script src="theme.js"></script>
     <link rel="stylesheet" href="home-page.css">
 </head>
 <body>
@@ -13,9 +14,9 @@
         <section class="home-content page-narrow">
             <!-- profile.html shows your own profile; profile.html?uid=... shows someone else's -->
             <div class="profile-hero">
-                <span class="profile-hero-avatar" id="hero-avatar" aria-hidden="true"></span>
+                <span class="profile-hero-avatar" id="hero-avatar" aria-hidden="true"><span class="skeleton skeleton-fill"></span></span>
                 <div class="profile-hero-text">
-                    <h1 class="profile-hero-name" id="hero-name">Loading…</h1>
+                    <h1 class="profile-hero-name" id="hero-name"><span class="skeleton skeleton-title" aria-label="Loading"></span></h1>
                     <p class="profile-hero-meta" id="hero-since"></p>
                     <p class="profile-hero-follows" id="hero-follows" hidden>
                         <span><strong id="followers-count">0</strong> <span id="followers-word">followers</span></span>
@@ -31,17 +32,19 @@
                 <p class="profile-bio" id="hero-bio"></p>
             </section>
 
-            <section class="page-section" id="hosting-section" hidden>
+            <section class="page-section" id="hosting-section">
                 <h2 class="section-title" id="hosting-title">Meets hosted</h2>
                 <div class="meet-list" id="hosting-list">
-                    <p class="grid-status">Loading…</p>
+                    <div class="skeleton-row" aria-hidden="true"><span class="skeleton skeleton-thumb"></span><span class="skeleton-lines"><span class="skeleton skeleton-line w-60"></span><span class="skeleton skeleton-line w-40"></span></span></div>
+                    <div class="skeleton-row" aria-hidden="true"><span class="skeleton skeleton-thumb"></span><span class="skeleton-lines"><span class="skeleton skeleton-line w-60"></span><span class="skeleton skeleton-line w-40"></span></span></div>
                 </div>
             </section>
 
             <section class="page-section" id="going-section" hidden>
                 <h2 class="section-title">Meets I've joined</h2>
                 <div class="meet-list" id="going-list">
-                    <p class="grid-status">Loading…</p>
+                    <div class="skeleton-row" aria-hidden="true"><span class="skeleton skeleton-thumb"></span><span class="skeleton-lines"><span class="skeleton skeleton-line w-60"></span><span class="skeleton skeleton-line w-40"></span></span></div>
+                    <div class="skeleton-row" aria-hidden="true"><span class="skeleton skeleton-thumb"></span><span class="skeleton-lines"><span class="skeleton skeleton-line w-60"></span><span class="skeleton skeleton-line w-40"></span></span></div>
                 </div>
             </section>
         </section>

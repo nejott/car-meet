@@ -1,4 +1,5 @@
 @import url('https://fonts.googleapis.com/css2?family=Saira:ital,wght@0,100..900;1,100..900&display=swap');
+@import url('https://fonts.googleapis.com/css2?family=Archivo:ital,wdth,wght@1,100..125,900&text=NGEBUT&display=swap'); /* logo only: a free look-alike of Hagrid Heavy Italic */
 
 /* ===== COLOR PALETTE: change the site's colors here ===== */
 :root {
@@ -22,6 +23,51 @@
 
     --danger: #FF6B7A;          /* delete, cancel, errors */
     --danger-rgb: 255, 107, 122;
+    --success: #7DFFA8;         /* "You're going", saved messages */
+    --success-rgb: 125, 255, 168;
+    --rain: #8CC8FF;            /* chance of rain in the weather popup */
+    --danger-bg: rgba(60, 10, 20, 0.35);
+    --backdrop: rgba(0, 0, 0, 0.8);   /* dims the page behind popups */
+    --map-filter: invert(1) hue-rotate(180deg) brightness(0.95) contrast(0.9); /* darkens map tiles */
+    --emoji-filter: brightness(0) invert(1); /* emojis as white silhouettes */
+    --glow-strength: 0.16;      /* page background glows */
+    --streak-strength: 0.07;    /* page background diagonal lines */
+    color-scheme: dark;
+}
+
+/* Light mode: the same names with light values (theme.js sets data-theme on <html>) */
+:root[data-theme="light"] {
+    --main: #F4F7FB;
+    --main-rgb: 244, 247, 251;
+    --main-deep: #E6ECF4;
+    --main-glow: #FFFFFF;
+    --surface: #FFFFFF;
+    --surface-rgb: 255, 255, 255;
+    --surface-2: #EEF3F9;
+    --surface-2-rgb: 238, 243, 249;
+
+    --secondary: #0A1428;
+    --secondary-rgb: 10, 20, 40;
+
+    --accent: #0089C2;          /* deeper cyan: readable on white */
+    --accent-rgb: 0, 137, 194;
+    --accent-dark: #006E9E;
+    --accent-light: #00A8E8;
+    --on-accent: #FFFFFF;
+
+    --danger: #D93A4A;
+    --danger-rgb: 217, 58, 74;
+
+    --success: #138A4B;
+    --success-rgb: 19, 138, 75;
+    --rain: #1D6FB8;
+    --danger-bg: rgba(217, 58, 74, 0.08);
+    --backdrop: rgba(10, 20, 40, 0.45);
+    --map-filter: none;
+    --emoji-filter: brightness(0) opacity(0.8); /* dark silhouettes */
+    --glow-strength: 0.14;
+    --streak-strength: 0.06;
+    color-scheme: light;
 }
 
 * {
@@ -56,10 +102,13 @@ body {
 
 .nav-logo,
 .nav-logo-link {
-    font-size: 24px;
+    font-family: "Archivo", "Saira", sans-serif;
+    font-size: 26px;
     font-weight: 900;
+    font-style: italic;
+    font-stretch: 118%;
     color: var(--accent);
-    letter-spacing: 2px;
+    letter-spacing: 0.5px;
     text-transform: uppercase;
     text-decoration: none;
     transition: color 0.3s;
@@ -96,6 +145,60 @@ body {
 /* Make the hidden attribute win over display rules like .login-btn's */
 [hidden] {
     display: none !important;
+}
+
+/* ===== TOP BAR: right side, light/dark switch (theme.js) ===== */
+.nav-right {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+}
+
+.theme-toggle {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    width: 44px;
+    height: 44px;
+    padding: 0;
+    background: rgba(var(--secondary-rgb), 0.05);
+    border: 1px solid rgba(var(--accent-rgb), 0.3);
+    border-radius: 50%;
+    color: var(--secondary);
+    cursor: pointer;
+    transition: background 0.2s, border-color 0.2s, color 0.2s;
+}
+
+.theme-toggle:hover {
+    background: rgba(var(--accent-rgb), 0.12);
+    border-color: var(--accent);
+    color: var(--accent);
+}
+
+.theme-toggle:focus-visible {
+    outline: 2px solid var(--secondary);
+    outline-offset: 2px;
+}
+
+/* Dark mode shows a sun (switch to light), light mode a moon */
+.theme-toggle .icon-moon,
+:root[data-theme="light"] .theme-toggle .icon-sun {
+    display: none;
+}
+
+:root[data-theme="light"] .theme-toggle .icon-moon {
+    display: block;
+}
+
+@media (max-width: 480px) {
+    .nav-right {
+        gap: 6px;
+    }
+
+    .theme-toggle {
+        width: 40px;
+        height: 40px;
+    }
 }
 
 /* ===== PROFILE MENU (signed in; run by auth.js) ===== */
@@ -304,7 +407,6 @@ body {
     font: inherit;
     font-size: 14px;
     outline: none;
-    color-scheme: dark;
 }
 
 .friends-search:focus {
@@ -495,12 +597,41 @@ body {
 }
 
 /* ===== HOME PAGE ===== */
+/* Page background: soft glows and faint diagonal "speed streaks", fixed to the window (no animation) */
 .home-page {
     min-height: 100vh;
-    background: linear-gradient(135deg, var(--main-deep) 0%, var(--main) 50%, var(--main-glow) 100%);
     padding-top: 70px;
     position: relative;
     overflow: hidden;
+    background: linear-gradient(160deg, var(--main-deep) 0%, var(--main) 45%, var(--main-glow) 100%) fixed;
+}
+
+.home-page::before,
+.home-page::after {
+    content: "";
+    position: fixed;
+    inset: 0;
+    pointer-events: none;
+    z-index: 0;
+}
+
+/* Glows: a large accent glow behind the header, a fainter one bottom left */
+.home-page::before {
+    background:
+        radial-gradient(ellipse 60% 45% at 85% 0%, rgba(var(--accent-rgb), var(--glow-strength)) 0%, transparent 70%),
+        radial-gradient(ellipse 45% 40% at 0% 100%, rgba(var(--accent-rgb), calc(var(--glow-strength) * 0.5)) 0%, transparent 70%);
+}
+
+/* Speed streaks: thin diagonal lines, strongest at the top and fading out down the page */
+.home-page::after {
+    background: repeating-linear-gradient(
+        115deg,
+        transparent 0 46px,
+        rgba(var(--accent-rgb), var(--streak-strength)) 46px 47px,
+        transparent 47px 120px
+    );
+    -webkit-mask-image: linear-gradient(180deg, #000 0%, rgba(0, 0, 0, 0.35) 35%, transparent 70%);
+    mask-image: linear-gradient(180deg, #000 0%, rgba(0, 0, 0, 0.35) 35%, transparent 70%);
 }
 
 .home-content {
@@ -581,134 +712,6 @@ body {
     font-weight: 600;
 }
 
-/* Animated Background */
-.background-animation {
-    position: absolute;
-    top: 0;
-    left: 0;
-    right: 0;
-    bottom: 0;
-    z-index: 1;
-    pointer-events: none;
-}
-
-/* Geometric Shapes */
-.shape {
-    position: absolute;
-    opacity: 0.08;
-}
-
-.shape-1 {
-    width: 300px;
-    height: 300px;
-    background: radial-gradient(circle, var(--accent), transparent);
-    border-radius: 50%;
-    top: -100px;
-    right: -50px;
-    animation: float 8s ease-in-out infinite;
-}
-
-.shape-2 {
-    width: 200px;
-    height: 200px;
-    background: radial-gradient(circle, var(--accent-light), transparent);
-    border-radius: 50%;
-    bottom: -50px;
-    left: -100px;
-    animation: float 10s ease-in-out infinite reverse;
-}
-
-.shape-4 {
-    width: 150px;
-    height: 150px;
-    border: 2px solid rgba(var(--accent-rgb), 0.2);
-    top: 50%;
-    left: 5%;
-    animation: pulse-scale 4s ease-in-out infinite;
-}
-
-/* Speed Lines */
-.speed-line {
-    position: absolute;
-    background: linear-gradient(90deg, transparent, var(--accent), transparent);
-    opacity: 0.1;
-}
-
-.line-1 {
-    width: 400px;
-    height: 2px;
-    top: 30%;
-    left: -400px;
-    animation: dash 3s linear infinite;
-}
-
-.line-2 {
-    width: 300px;
-    height: 2px;
-    top: 60%;
-    left: -300px;
-    animation: dash 2.5s linear infinite 0.5s;
-}
-
-.line-3 {
-    width: 350px;
-    height: 2px;
-    top: 75%;
-    left: -350px;
-    animation: dash 3.5s linear infinite 1s;
-}
-
-/* Glow Orbs */
-.glow-orb {
-    position: absolute;
-    border-radius: 50%;
-    filter: blur(40px);
-    opacity: 0.1;
-}
-
-.orb-1 {
-    width: 200px;
-    height: 200px;
-    background: rgba(var(--accent-rgb), 0.3);
-    top: 20%;
-    right: 15%;
-    animation: orbit 12s ease-in-out infinite;
-}
-
-.orb-2 {
-    width: 150px;
-    height: 150px;
-    background: rgba(var(--secondary-rgb), 0.08);
-    bottom: 10%;
-    left: 20%;
-    animation: orbit 15s ease-in-out infinite reverse;
-}
-
-/* Animations */
-@keyframes float {
-    0%, 100% { transform: translate(0, 0); }
-    50% { transform: translate(50px, 50px); }
-}
-
-@keyframes pulse-scale {
-    0%, 100% { transform: scale(1); }
-    50% { transform: scale(1.1); }
-}
-
-@keyframes dash {
-    0% { left: -400px; opacity: 0; }
-    20% { opacity: 0.1; }
-    80% { opacity: 0.1; }
-    100% { left: 100vw; opacity: 0; }
-}
-
-@keyframes orbit {
-    0%, 100% { transform: translate(0, 0) scale(1); }
-    25% { transform: translate(30px, 30px) scale(1.1); }
-    50% { transform: translate(0, 50px) scale(1); }
-    75% { transform: translate(-30px, 30px) scale(1.1); }
-}
-
 /* ===== EVENT CARDS GRID ===== */
 .event-grid {
     display: grid;
@@ -719,58 +722,83 @@ body {
 .event-card {
     font: inherit;
     color: var(--secondary);
-    text-align: center;
-    background: rgba(var(--surface-rgb), 0.6);
-    border: 1px solid rgba(var(--accent-rgb), 0.2);
-    border-radius: 12px;
+    text-align: left;
+    background: rgba(var(--surface-rgb), 0.7);
+    border: 1px solid rgba(var(--accent-rgb), 0.18);
+    border-radius: 14px;
     backdrop-filter: blur(10px);
     padding: 0;
     display: flex;
     flex-direction: column;
     align-items: stretch;
     cursor: pointer;
-    transition: all 0.3s ease;
     position: relative;
     overflow: hidden;
 }
 
-.event-card:hover,
-.event-card:focus-visible {
-    background: rgba(var(--surface-rgb), 0.9);
+/* No hover animation: the border just brightens */
+.event-card:hover {
     border-color: rgba(var(--accent-rgb), 0.5);
-    transform: translateY(-4px);
-    box-shadow: 0 10px 30px rgba(var(--accent-rgb), 0.15);
 }
 
 .event-card:focus-visible {
+    border-color: var(--accent);
     outline: 2px solid var(--accent);
     outline-offset: 3px;
 }
 
-.event-card::before {
-    content: '';
+/* Photo (or type banner) with the type chip on top of it */
+.event-media {
+    position: relative;
+    display: block;
+}
+
+.event-media .event-type {
     position: absolute;
-    top: 0;
-    left: 0;
-    right: 0;
-    height: 3px;
-    background: linear-gradient(90deg, transparent, var(--accent), transparent);
-    opacity: 0;
-    transition: opacity 0.3s ease;
-    z-index: 1;
+    top: 12px;
+    left: 12px;
 }
 
-.event-card:hover::before,
-.event-card:focus-visible::before {
-    opacity: 1;
-}
-
+/* Date block, then title / time / location */
 .event-body {
+    display: flex;
+    align-items: flex-start;
+    gap: 14px;
+    padding: 16px 16px 14px;
+}
+
+.event-date {
+    flex-shrink: 0;
     display: flex;
     flex-direction: column;
     align-items: center;
-    gap: 10px;
-    padding: 18px 20px 22px;
+    width: 52px;
+    padding: 6px 0 7px;
+    border-radius: 10px;
+    background: rgba(var(--accent-rgb), 0.12);
+    border: 1px solid rgba(var(--accent-rgb), 0.3);
+    line-height: 1;
+}
+
+.event-month {
+    font-size: 11px;
+    font-weight: 700;
+    letter-spacing: 1px;
+    color: var(--accent);
+}
+
+.event-day {
+    margin-top: 3px;
+    font-size: 24px;
+    font-weight: 800;
+    color: var(--secondary);
+}
+
+.event-info {
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+    min-width: 0;
 }
 
 /* ===== MEET PICTURES: the host's photo, or a banner for the type ===== */
@@ -786,40 +814,31 @@ body {
     justify-content: center;
     width: 100%;
     background:
-        repeating-linear-gradient(135deg, rgba(var(--secondary-rgb), 0.03) 0 12px, transparent 12px 24px),
-        linear-gradient(135deg, #0B3550 0%, var(--surface) 60%, var(--main) 100%);
+        repeating-linear-gradient(135deg, rgba(255, 255, 255, 0.03) 0 12px, transparent 12px 24px),
+        linear-gradient(135deg, #0B3550 0%, #101E38 60%, #0A1428 100%);
 }
 
 .meet-banner-icon {
     font-size: 56px;
     line-height: 1;
-    filter: drop-shadow(0 6px 16px rgba(0, 0, 0, 0.5));
 }
 
 .meet-banner[data-type="Bikes"],
 .meet-banner[data-type="Off-road"] {
     background:
-        repeating-linear-gradient(135deg, rgba(var(--secondary-rgb), 0.03) 0 12px, transparent 12px 24px),
-        linear-gradient(135deg, #0D3A3A 0%, var(--surface) 60%, var(--main) 100%);
+        repeating-linear-gradient(135deg, rgba(255, 255, 255, 0.03) 0 12px, transparent 12px 24px),
+        linear-gradient(135deg, #0D3A3A 0%, #101E38 60%, #0A1428 100%);
 }
 .meet-banner[data-type="Euro"],
 .meet-banner[data-type="Exotic"] {
     background:
-        repeating-linear-gradient(135deg, rgba(var(--secondary-rgb), 0.03) 0 12px, transparent 12px 24px),
-        linear-gradient(135deg, #1A2B5C 0%, var(--surface) 60%, var(--surface-2) 100%);
+        repeating-linear-gradient(135deg, rgba(255, 255, 255, 0.03) 0 12px, transparent 12px 24px),
+        linear-gradient(135deg, #1A2B5C 0%, #101E38 60%, #162A4D 100%);
 }
 
 .event-picture {
     aspect-ratio: 16 / 9;
     border-bottom: 1px solid rgba(var(--accent-rgb), 0.2);
-}
-
-img.event-picture {
-    transition: transform 0.4s ease;
-}
-
-.event-card:hover img.event-picture {
-    transform: scale(1.04);
 }
 
 .modal-picture {
@@ -836,42 +855,258 @@ img.event-picture {
 }
 
 .event-title {
-    font-size: 18px;
-    font-weight: 600;
-    line-height: 1.3;
+    font-size: 17px;
+    font-weight: 700;
+    line-height: 1.25;
+    display: -webkit-box;
+    -webkit-line-clamp: 2;
+    -webkit-box-orient: vertical;
+    overflow: hidden;
+    overflow-wrap: anywhere;
 }
 
+.event-when {
+    font-size: 13px;
+    font-weight: 600;
+    color: var(--accent);
+}
+
+.event-location {
+    font-size: 13px;
+    line-height: 1.35;
+    color: rgba(var(--secondary-rgb), 0.65);
+    display: -webkit-box;
+    -webkit-line-clamp: 2;
+    -webkit-box-orient: vertical;
+    overflow: hidden;
+    overflow-wrap: anywhere;
+}
+
+/* Type chip (on the card photo) */
 .event-type {
     font-size: 11px;
-    padding: 4px 8px;
-    border-radius: 4px;
-    background: rgba(var(--accent-rgb), 0.2);
-    color: var(--accent);
-    font-weight: 600;
+    padding: 4px 9px;
+    border-radius: 999px;
+    background: rgba(10, 20, 40, 0.75); /* dark in both themes: it sits on a photo */
+    border: 1px solid rgba(255, 255, 255, 0.15);
+    color: #F4F7FB;
+    font-weight: 700;
     text-transform: uppercase;
-    letter-spacing: 0.5px;
+    letter-spacing: 0.6px;
+    backdrop-filter: blur(6px);
 }
 
-.event-meta {
-    font-size: 14px;
-    color: rgba(var(--secondary-rgb), 0.8);
+/* Footer: host on the left, how many are going on the right */
+.event-footer {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+    margin-top: auto;
+    padding: 11px 16px 13px;
+    border-top: 1px solid rgba(var(--accent-rgb), 0.12);
 }
 
 .event-host {
-    font-size: 12px;
-    color: rgba(var(--secondary-rgb), 0.55);
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    min-width: 0;
+    font-size: 13px;
+    color: rgba(var(--secondary-rgb), 0.75);
+}
+
+.event-host-name {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.event-host-avatar {
+    width: 24px;
+    height: 24px;
+    flex-shrink: 0;
+    border-radius: 50%;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    background: linear-gradient(135deg, var(--accent), var(--accent-dark));
+    color: var(--on-accent);
+    font-size: 9px;
+    font-weight: 700;
+    object-fit: cover;
+}
+
+.event-stats {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    flex-shrink: 0;
 }
 
 .event-attending {
     font-size: 13px;
-    color: rgba(var(--secondary-rgb), 0.6);
-    margin-top: 6px;
+    color: rgba(var(--secondary-rgb), 0.65);
+    white-space: nowrap;
+}
+
+.event-count {
+    font-weight: 700;
+    color: var(--secondary);
 }
 
 .event-joined {
-    font-size: 13px;
-    font-weight: 600;
-    color: #7dffa8;
+    padding: 3px 8px;
+    border-radius: 999px;
+    background: rgba(var(--success-rgb), 0.12);
+    font-size: 12px;
+    font-weight: 700;
+    color: var(--success);
+    white-space: nowrap;
+}
+
+/* ===== EMOJIS AS SILHOUETTES: white in dark mode, dark in light mode ===== */
+.emoji {
+    display: inline-block;
+    filter: var(--emoji-filter);
+}
+
+/* The type banners are always dark, so their icon is always white */
+.meet-banner-icon {
+    filter: brightness(0) invert(1) drop-shadow(0 6px 16px rgba(0, 0, 0, 0.5));
+}
+
+/* ===== SKELETON LOADERS: grey shapes that shimmer while things load ===== */
+.skeleton {
+    display: block;
+    border-radius: 6px;
+    background:
+        linear-gradient(90deg, transparent 0%, rgba(var(--secondary-rgb), 0.07) 50%, transparent 100%) 0 0 / 200% 100% no-repeat,
+        rgba(var(--secondary-rgb), 0.08);
+    animation: skeleton-shimmer 1.4s ease-in-out infinite;
+}
+
+@keyframes skeleton-shimmer {
+    from { background-position: 150% 0, 0 0; }
+    to { background-position: -50% 0, 0 0; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .skeleton {
+        animation: none;
+    }
+}
+
+.skeleton-line {
+    height: 12px;
+}
+
+.skeleton-line + .skeleton-line {
+    margin-top: 8px;
+}
+
+.w-20 { width: 20%; }
+.w-30 { width: 30%; }
+.w-40 { width: 40%; }
+.w-60 { width: 60%; }
+.w-80 { width: 80%; }
+
+.skeleton-circle {
+    border-radius: 50%;
+    flex-shrink: 0;
+}
+
+/* Card placeholder */
+.event-card.is-skeleton {
+    cursor: default;
+}
+
+.event-card.is-skeleton:hover {
+    border-color: rgba(var(--accent-rgb), 0.18);
+}
+
+.skeleton-picture {
+    aspect-ratio: 16 / 9;
+    border-radius: 0;
+}
+
+.skeleton-date {
+    width: 52px;
+    height: 56px;
+    border-radius: 10px;
+    flex-shrink: 0;
+}
+
+.skeleton-lines {
+    flex: 1;
+    padding-top: 4px;
+}
+
+.event-card.is-skeleton .event-footer {
+    padding-top: 14px;
+    padding-bottom: 16px;
+}
+
+.event-card.is-skeleton .event-footer .skeleton-line {
+    margin-top: 0;
+}
+
+.attendee-skeleton {
+    width: 36px;
+    height: 36px;
+}
+
+/* Profile page placeholders */
+.skeleton-fill {
+    width: 100%;
+    height: 100%;
+    border-radius: 50%;
+}
+
+.profile-hero-avatar:has(.skeleton) {
+    background: none;
+}
+
+.skeleton-title {
+    width: min(220px, 60vw);
+    height: 28px;
+    border-radius: 8px;
+}
+
+.skeleton-thumb {
+    width: 88px;
+    height: 56px;
+    border-radius: 8px;
+    flex-shrink: 0;
+}
+
+/* Weather popup placeholders */
+.weather-skeleton-icon {
+    width: 64px;
+    height: 64px;
+}
+
+.weather-skeleton-temp {
+    width: 110px;
+    height: 34px;
+    border-radius: 8px;
+}
+
+.weather-skeleton-hour {
+    height: 150px;
+    border-radius: 12px;
+}
+
+/* Placeholder row (profile meet lists, friends panel) */
+.skeleton-row {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    padding: 8px 4px;
+}
+
+.skeleton-row .skeleton-lines {
+    padding-top: 0;
 }
 
 /* ===== EVENT DETAILS POPUP ===== */
@@ -888,7 +1123,7 @@ img.event-picture {
 }
 
 .event-dialog::backdrop {
-    background: rgba(0, 0, 0, 0.8);
+    background: var(--backdrop);
 }
 
 .event-dialog[open] {
@@ -1106,7 +1341,7 @@ img.event-picture {
 .join-message {
     font-size: 14px;
     text-align: center;
-    color: #7dffa8;
+    color: var(--success);
     margin-bottom: 10px;
 }
 
@@ -1137,42 +1372,86 @@ img.event-picture {
 
 /* Host only: Edit / Cancel text buttons under Join */
 .host-actions {
-    display: flex;
-    justify-content: center;
-    gap: 24px;
     margin-top: 12px;
 }
 
-.host-action {
-    background: none;
-    border: none;
-    color: rgba(var(--secondary-rgb), 0.75);
-    font: inherit;
-    font-size: 13px;
-    text-decoration: underline;
-    cursor: pointer;
+.host-buttons {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 10px;
 }
 
-.host-action:hover {
+.host-btn {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 8px;
+    min-height: 44px;
+    padding: 10px 14px;
+    background: transparent;
+    border: 1px solid rgba(var(--secondary-rgb), 0.25);
+    border-radius: 8px;
     color: var(--secondary);
+    font: inherit;
+    font-size: 14px;
+    font-weight: 600;
+    cursor: pointer;
+    transition: background 0.2s, border-color 0.2s, color 0.2s;
 }
 
-.host-action-danger {
-    color: rgba(var(--secondary-rgb), 0.55);
+.host-btn:hover {
+    background: rgba(var(--accent-rgb), 0.1);
+    border-color: var(--accent);
+    color: var(--accent);
 }
 
-.host-action-danger:hover {
+.host-btn-danger {
+    border-color: rgba(var(--danger-rgb), 0.5);
     color: var(--danger);
 }
 
-.host-action:disabled {
+.host-btn-danger:hover {
+    background: rgba(var(--danger-rgb), 0.12);
+    border-color: var(--danger);
+    color: var(--danger);
+}
+
+.host-btn-solid-danger {
+    background: var(--danger);
+    border-color: var(--danger);
+    color: #FFFFFF;
+}
+
+.host-btn-solid-danger:hover {
+    background: var(--danger);
+    border-color: var(--danger);
+    color: #FFFFFF;
+    filter: brightness(1.08);
+}
+
+.host-btn:disabled {
     opacity: 0.5;
     cursor: not-allowed;
 }
 
-.host-action:focus-visible {
+.host-btn:focus-visible {
     outline: 2px solid var(--secondary);
     outline-offset: 2px;
+}
+
+/* "Cancel this meet for everyone?" question */
+.cancel-confirm {
+    padding: 14px;
+    border: 1px solid rgba(var(--danger-rgb), 0.45);
+    border-radius: 10px;
+    background: var(--danger-bg);
+}
+
+.cancel-confirm-text {
+    margin-bottom: 12px;
+    font-size: 14px;
+    font-weight: 600;
+    text-align: center;
 }
 
 /* ===== CREATE A MEET FORM ===== */
@@ -1225,7 +1504,6 @@ img.event-picture {
     font: inherit;
     font-size: 15px;
     outline: none;
-    color-scheme: dark;
     transition: border-color 0.2s, background 0.2s;
 }
 
@@ -1296,7 +1574,7 @@ img.event-picture {
 }
 
 .field-hint.is-pinned {
-    color: #7ee2a0;
+    color: var(--success);
 }
 
 /* Map of the meet's place in the details popup */
@@ -1313,7 +1591,7 @@ img.event-picture {
 
 /* Darken the light map tiles to match the site */
 .meet-map .leaflet-tile-pane {
-    filter: invert(1) hue-rotate(180deg) brightness(0.95) contrast(0.9);
+    filter: var(--map-filter);
 }
 
 /* .leaflet-container added to win over leaflet.css, which loads later */
@@ -1482,7 +1760,7 @@ img.event-picture {
 
 .weather-hour-rain {
     font-size: 12px;
-    color: #8cc8ff;
+    color: var(--rain);
     white-space: nowrap;
 }
 
@@ -1902,7 +2180,7 @@ a.meet-row:focus-visible {
 
 .danger-zone {
     border-color: rgba(var(--danger-rgb), 0.5);
-    background: rgba(60, 10, 20, 0.35);
+    background: var(--danger-bg);
 }
 
 .danger-btn {

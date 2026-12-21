@@ -1,6 +1,6 @@
 // The Friends panel that drops down from the people button in the nav bar (set up by auth.js).
 // Shows who you follow and who follows you, and lets you search members by name.
-import { el, avatarElement, profileUrl } from "./shared.js";
+import { el, avatarElement, profileUrl, skeletonRows } from "./shared.js";
 import { getProfile } from "./profiles.js";
 import { listFollows, searchMembers, followButton } from "./follows.js";
 
@@ -81,7 +81,7 @@ export function setupFriendsPanel({ button, panel, getUser }) {
         const user = getUser();
         if (!user) return;
         // Loaded again on every open, in case you followed someone on a profile page since
-        if (loadedFor !== user.uid) status("Loading…");
+        if (loadedFor !== user.uid) list.replaceChildren(...skeletonRows(3));
         try {
             const [following, followers] = await Promise.all([
                 listFollows(user.uid, "following"),
@@ -110,7 +110,7 @@ export function setupFriendsPanel({ button, panel, getUser }) {
             status("Keep typing…");
             return;
         }
-        status("Searching…");
+        list.replaceChildren(...skeletonRows(2));
         try {
             const people = await searchMembers(text);
             if (run !== searchRun) return; // a newer search has started

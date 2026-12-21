@@ -110,6 +110,7 @@ async function showProfile(uid, user) {
     if (!profile && hosted.length === 0 && !isOwn) {
         document.getElementById("hero-name").textContent = "Profile not found";
         document.getElementById("hero-avatar").replaceChildren(avatarElement({ name: "?" }, "hero-avatar-inner"));
+        document.getElementById("hosting-section").hidden = true;
         return;
     }
 
@@ -172,6 +173,7 @@ onAuthStateChanged(auth, async user => {
     } catch (error) {
         console.error(error);
         document.getElementById("hero-name").textContent = "Couldn't load this profile";
+        document.getElementById("hero-avatar").replaceChildren(avatarElement({ name: "?" }, "hero-avatar-inner"));
         document.getElementById("hosting-section").hidden = true;
         document.getElementById("going-section").hidden = true;
     }

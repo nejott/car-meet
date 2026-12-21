@@ -49,6 +49,16 @@ export function formatWhen(date) {
     });
 }
 
+// Pieces of a date for the card's calendar block: { month: "DEC", day: "21", when: "Mon · 21:45" }
+export function dateParts(date) {
+    const time = date.toLocaleTimeString(undefined, { hour: "numeric", minute: "2-digit" });
+    return {
+        month: date.toLocaleDateString(undefined, { month: "short" }).replace(".", "").toUpperCase(),
+        day: String(date.getDate()),
+        when: date.toLocaleDateString(undefined, { weekday: "short" }) + " · " + time
+    };
+}
+
 export function formatDuration(hours) {
     return hours === 1 ? "1 hour" : hours + " hours";
 }
@@ -168,6 +178,22 @@ export function avatarElement(profile, className) {
         return img;
     }
     return el("span", className, initials(name));
+}
+
+// Grey placeholder rows (a circle and two lines) shown while a list loads
+export function skeletonRows(count, circleSize = 36) {
+    const rows = [];
+    for (let i = 0; i < count; i++) {
+        const row = el("div", "skeleton-row");
+        row.setAttribute("aria-hidden", "true");
+        const circle = el("span", "skeleton skeleton-circle");
+        circle.style.width = circle.style.height = circleSize + "px";
+        const lines = el("span", "skeleton-lines");
+        lines.append(el("span", "skeleton skeleton-line " + (i % 2 ? "w-40" : "w-60")), el("span", "skeleton skeleton-line w-30"));
+        row.append(circle, lines);
+        rows.push(row);
+    }
+    return rows;
 }
 
 // Address of someone's public profile page

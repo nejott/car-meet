@@ -133,6 +133,11 @@ if (loginForm && registerForm) {
 
 const NAV_HTML = `
     <a href="index.html" class="nav-logo-link">NGEBUT</a>
+    <div class="nav-right">
+    <button type="button" class="theme-toggle" aria-label="Switch theme">
+        <svg class="icon-sun" viewBox="0 0 24 24" width="20" height="20" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M6.34 17.66l-1.41 1.41M19.07 4.93l-1.41 1.41"/></svg>
+        <svg class="icon-moon" viewBox="0 0 24 24" width="20" height="20" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"/></svg>
+    </button>
     <a href="login.html" class="login-btn" id="nav-login" hidden>Login</a>
     <div class="nav-user" id="nav-user" hidden>
         <div class="friends-menu">
@@ -164,11 +169,12 @@ const NAV_HTML = `
                 <span class="dropdown-name" id="dropdown-name"></span>
                 <span class="dropdown-email" id="dropdown-email"></span>
             </div>
-            <a href="profile.html" class="dropdown-item">👤 My profile</a>
-            <a href="settings.html" class="dropdown-item">⚙️ Settings</a>
+            <a href="profile.html" class="dropdown-item"><span class="emoji" aria-hidden="true">👤</span> My profile</a>
+            <a href="settings.html" class="dropdown-item"><span class="emoji" aria-hidden="true">⚙️</span> Settings</a>
             <button type="button" class="dropdown-item dropdown-logout" id="logout-btn">↪ Log out</button>
         </div>
         </div>
+    </div>
     </div>`;
 
 const navbar = document.getElementById("navbar");
@@ -194,6 +200,7 @@ export function refreshNav(user, profile) {
 
 if (navbar) {
     navbar.innerHTML = NAV_HTML;
+    if (window.ngebutTheme) window.ngebutTheme.apply(document.documentElement.getAttribute("data-theme")); // label the switch
 
     // Mark the page we're on in the menu
     const page = location.pathname.split("/").pop() || "index.html";
