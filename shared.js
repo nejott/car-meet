@@ -122,7 +122,7 @@ function toJpeg(image, source, width, height, quality) {
     canvas.width = width;
     canvas.height = height;
     const ctx = canvas.getContext("2d");
-    ctx.fillStyle = "#1a1a2e"; // background for transparent images
+    ctx.fillStyle = "#0A1428"; // background for transparent images (--main)
     ctx.fillRect(0, 0, width, height);
     ctx.drawImage(image, source.x, source.y, source.w, source.h, 0, 0, width, height);
     return canvas.toDataURL("image/jpeg", quality);

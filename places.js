@@ -232,7 +232,7 @@ export async function showMap(container, lat, lng) {
             radius: 9,
             color: "#fff",
             weight: 2,
-            fillColor: "#ff2e2e",
+            fillColor: "#00C8FF", // --accent in home-page.css
             fillOpacity: 1
         }).addTo(map);
         entry = { map, marker };
