@@ -59,6 +59,12 @@ async function runWithButton(form, work) {
     }
 }
 
+// ---------- Theme ----------
+// Only signed-in members can use light mode (theme.js); tell it who's signed in, on every page.
+if (auth && window.ngebutTheme) {
+    onAuthStateChanged(auth, user => window.ngebutTheme.setSignedIn(Boolean(user)));
+}
+
 // ---------- Login page ----------
 
 const loginForm = document.querySelector("#login-form form");
@@ -142,10 +148,6 @@ const NAV_HTML = `
     </form>
     <div class="nav-right">
     <button type="button" class="nav-icon-btn nav-search-open" id="nav-search-open" aria-label="Search meets" title="Search meets">${iconHtml("search", 20)}</button>
-    <button type="button" class="theme-toggle" id="nav-theme" data-theme-toggle aria-label="Switch theme">
-        ${iconHtml("sun", 20, "icon-sun")}
-        ${iconHtml("moon", 20, "icon-moon")}
-    </button>
     <a href="login.html" class="login-btn" id="nav-login" hidden>Login</a>
     <div class="nav-user" id="nav-user" hidden>
         <a href="my-meets.html" class="nav-link" id="nav-my-meets">My meets</a>
@@ -201,6 +203,7 @@ const navbar = document.getElementById("navbar");
 
 export async function logOut() {
     await signOut(auth);
+    if (window.ngebutTheme) window.ngebutTheme.setSignedIn(false); // dark again, without waiting
     window.location.href = "index.html";
 }
 
@@ -210,7 +213,6 @@ export function refreshNav(user, profile) {
     if (!navbar) return;
     document.getElementById("nav-login").hidden = Boolean(user);
     document.getElementById("nav-user").hidden = !user;
-    document.getElementById("nav-theme").hidden = Boolean(user); // signed in, it's in the profile menu
     if (!user) return;
     const name = (profile && profile.name) || user.displayName || "Member";
     document.getElementById("nav-avatar").replaceChildren(avatarElement({ name, photo: profile && profile.photo }, "nav-avatar-inner"));
@@ -221,7 +223,7 @@ export function refreshNav(user, profile) {
 
 if (navbar) {
     navbar.innerHTML = NAV_HTML;
-    if (window.ngebutTheme) window.ngebutTheme.apply(document.documentElement.getAttribute("data-theme")); // label the switch
+    if (window.ngebutTheme) window.ngebutTheme.apply(window.ngebutTheme.current()); // set the menu's dark mode switch
 
     // Mark the page we're on in the menu
     const page = location.pathname.split("/").pop() || "index.html";

@@ -22,30 +22,46 @@
                 <button type="button" class="create-btn" id="create-meet-btn">+ Create a meet</button>
             </div>
 
-            <!-- Filters: when and what type (home.js); the search box is in the nav bar -->
-            <div class="filters" id="filters">
-                <div class="chip-row" role="group" aria-label="When">
-                    <button type="button" class="chip" data-when="any" aria-pressed="true">Any time</button>
-                    <button type="button" class="chip" data-when="today" aria-pressed="false">Today</button>
-                    <button type="button" class="chip" data-when="weekend" aria-pressed="false">This weekend</button>
-                    <button type="button" class="chip" data-when="week" aria-pressed="false">Next 7 days</button>
+            <!-- Filters: one button that opens the choices (home.js); the search box is in the nav bar -->
+            <div class="filter-bar">
+                <div class="filter-menu">
+                    <button type="button" class="filter-btn" id="filter-btn" aria-expanded="false" aria-controls="filters">
+                        <svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 21v-7M4 10V3M12 21v-9M12 8V3M20 21v-5M20 12V3M1 14h6M9 8h6M17 16h6"/></svg>
+                        Filters
+                        <span class="filter-count" id="filter-count" hidden></span>
+                        <span class="profile-caret" aria-hidden="true">▾</span>
+                    </button>
+                    <div class="filter-panel" id="filters" role="dialog" aria-label="Filters" hidden>
+                        <div class="filter-group-label" id="filter-when-label">When</div>
+                        <div class="chip-row" role="group" aria-labelledby="filter-when-label">
+                            <button type="button" class="chip" data-when="any" aria-pressed="true">Any time</button>
+                            <button type="button" class="chip" data-when="today" aria-pressed="false">Today</button>
+                            <button type="button" class="chip" data-when="weekend" aria-pressed="false">This weekend</button>
+                            <button type="button" class="chip" data-when="week" aria-pressed="false">Next 7 days</button>
+                        </div>
+                        <div class="filter-group-label" id="filter-type-label">Type</div>
+                        <div class="chip-row" role="group" aria-labelledby="filter-type-label">
+                            <button type="button" class="chip" data-type="all" aria-pressed="true">All types</button>
+                            <button type="button" class="chip" data-type="All Cars" aria-pressed="false">All Cars</button>
+                            <button type="button" class="chip" data-type="Bikes" aria-pressed="false">Bikes</button>
+                            <button type="button" class="chip" data-type="JDM" aria-pressed="false">JDM</button>
+                            <button type="button" class="chip" data-type="Euro" aria-pressed="false">Euro</button>
+                            <button type="button" class="chip" data-type="Muscle" aria-pressed="false">Muscle</button>
+                            <button type="button" class="chip" data-type="Exotic" aria-pressed="false">Exotic</button>
+                            <button type="button" class="chip" data-type="Classic" aria-pressed="false">Classic</button>
+                            <button type="button" class="chip" data-type="Off-road" aria-pressed="false">Off-road</button>
+                        </div>
+                        <div class="filter-panel-footer">
+                            <button type="button" class="link-btn" id="filter-reset">Reset</button>
+                            <button type="button" class="filter-done" id="filter-done">Done</button>
+                        </div>
+                    </div>
                 </div>
-                <div class="chip-row" role="group" aria-label="Type">
-                    <button type="button" class="chip" data-type="all" aria-pressed="true">All types</button>
-                    <button type="button" class="chip" data-type="All Cars" aria-pressed="false">All Cars</button>
-                    <button type="button" class="chip" data-type="Bikes" aria-pressed="false">Bikes</button>
-                    <button type="button" class="chip" data-type="JDM" aria-pressed="false">JDM</button>
-                    <button type="button" class="chip" data-type="Euro" aria-pressed="false">Euro</button>
-                    <button type="button" class="chip" data-type="Muscle" aria-pressed="false">Muscle</button>
-                    <button type="button" class="chip" data-type="Exotic" aria-pressed="false">Exotic</button>
-                    <button type="button" class="chip" data-type="Classic" aria-pressed="false">Classic</button>
-                    <button type="button" class="chip" data-type="Off-road" aria-pressed="false">Off-road</button>
-                </div>
+                <p class="filter-summary" id="filter-summary" aria-live="polite" hidden>
+                    <span id="filter-summary-text"></span>
+                    <button type="button" class="link-btn" id="filter-clear">Clear filters</button>
+                </p>
             </div>
-            <p class="filter-summary" id="filter-summary" aria-live="polite" hidden>
-                <span id="filter-summary-text"></span>
-                <button type="button" class="link-btn" id="filter-clear">Clear filters</button>
-            </p>
 
             <!-- Cards are added by home.js -->
             <div class="event-grid" id="event-grid"></div>
@@ -57,6 +73,7 @@
         <!-- Outside .modal so it stays in the corner while the popup scrolls -->
         <button type="button" class="close-btn" id="close-dialog" aria-label="Close">×</button>
         <div class="modal">
+            <div class="modal-scroll">
             <div class="modal-picture" id="modalPicture"></div>
             <div class="modal-header">
                 <div class="modal-title-section">
@@ -82,13 +99,6 @@
                         <div class="detail-content">
                             <div class="detail-label">Date & Time</div>
                             <div class="detail-text" id="modalDateTime"></div>
-                        </div>
-                    </div>
-                    <div class="detail-item">
-                        <div class="detail-icon" aria-hidden="true"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><path d="M12 6v6l4 2"/></svg></div>
-                        <div class="detail-content">
-                            <div class="detail-label">Duration</div>
-                            <div class="detail-text" id="modalDuration"></div>
                         </div>
                     </div>
 
@@ -123,6 +133,7 @@
                     <p class="comment-login" id="comment-login" hidden><a href="login.html" class="inline-link">Log in</a> to write a comment.</p>
                 </div>
             </div>
+            </div>
 
             <div class="modal-footer">
                 <p class="join-message" id="join-message" role="status" aria-live="polite"></p>
@@ -149,6 +160,7 @@
     <dialog class="event-dialog" id="create-dialog" aria-labelledby="createTitle">
         <button type="button" class="close-btn" id="close-create" aria-label="Close">×</button>
         <form class="modal" id="create-form" novalidate>
+            <div class="modal-scroll">
             <div class="modal-header">
                 <div class="modal-title-section">
                     <h2 id="createTitle">Create a meet</h2>
@@ -192,31 +204,16 @@
                     <span class="field-hint" id="location-hint"></span>
                 </div>
 
-                <div class="field-row">
-                    <label class="field">
-                        <span class="field-label">Date & time</span>
-                        <input type="datetime-local" name="startsAt" required>
-                    </label>
-
-                    <label class="field">
-                        <span class="field-label">Duration</span>
-                        <select name="durationHours">
-                            <option value="1">1 hour</option>
-                            <option value="2" selected>2 hours</option>
-                            <option value="3">3 hours</option>
-                            <option value="4">4 hours</option>
-                            <option value="5">5 hours</option>
-                            <option value="6">6 hours</option>
-                            <option value="8">8 hours</option>
-                            <option value="12">12 hours</option>
-                        </select>
-                    </label>
-                </div>
+                <label class="field">
+                    <span class="field-label">Date & time</span>
+                    <input type="datetime-local" name="startsAt" required>
+                </label>
 
                 <label class="field">
                     <span class="field-label">Description <span class="field-optional">(optional)</span></span>
                     <textarea name="description" maxlength="1000" rows="4" placeholder="What should people bring, expect or know?"></textarea>
                 </label>
+            </div>
             </div>
 
             <div class="modal-footer">
@@ -234,6 +231,7 @@
     <dialog class="event-dialog" id="weather-dialog" aria-labelledby="weatherTitle">
         <button type="button" class="close-btn" id="close-weather" aria-label="Close">×</button>
         <div class="modal">
+            <div class="modal-scroll">
             <div class="modal-header">
                 <div class="modal-title-section">
                     <h2 id="weatherTitle">Weather</h2>
@@ -257,6 +255,7 @@
                     Your location is only used to get the forecast and isn't shared with other members.
                     <a href="https://open-meteo.com/" target="_blank" rel="noopener noreferrer">Weather data by Open-Meteo.com</a>
                 </p>
+            </div>
             </div>
         </div>
     </dialog>

@@ -14,6 +14,9 @@ export const MEET_TYPES = {
 };
 
 export const MAX_DURATION_HOURS = 12;
+// Meets don't ask for a duration any more; new ones are saved with this, so they stay
+// listed until 3 hours after they start (firestore.rules still checks durationHours).
+export const DEFAULT_DURATION_HOURS = 3;
 
 // Photos are shrunk in the browser and saved inside the meet as a JPEG "data:" URL.
 // firestore.rules allows at most 300,000 characters (about 220 KB), so keep these in step.
@@ -57,10 +60,6 @@ export function dateParts(date) {
         day: String(date.getDate()),
         when: date.toLocaleDateString(undefined, { weekday: "short" }) + " · " + time
     };
-}
-
-export function formatDuration(hours) {
-    return hours === 1 ? "1 hour" : hours + " hours";
 }
 
 // Turn a Firestore meet document into a plain object

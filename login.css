@@ -395,60 +395,6 @@ p a:hover::after {
     width: 100%;
 }
 
-/* ===== TOP BAR: right side, light/dark switch (theme.js) ===== */
-.nav-right {
-    display: flex;
-    align-items: center;
-    gap: 10px;
-}
-
-.theme-toggle {
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    width: 44px;
-    height: 44px;
-    padding: 0;
-    background: rgba(var(--secondary-rgb), 0.05);
-    border: 1px solid rgba(var(--accent-rgb), 0.3);
-    border-radius: 50%;
-    color: var(--secondary);
-    cursor: pointer;
-    transition: background 0.2s, border-color 0.2s, color 0.2s;
-}
-
-.theme-toggle:hover {
-    background: rgba(var(--accent-rgb), 0.12);
-    border-color: var(--accent);
-    color: var(--accent);
-}
-
-.theme-toggle:focus-visible {
-    outline: 2px solid var(--secondary);
-    outline-offset: 2px;
-}
-
-/* Dark mode shows a sun (switch to light), light mode a moon */
-.theme-toggle .icon-moon,
-:root[data-theme="light"] .theme-toggle .icon-sun {
-    display: none;
-}
-
-:root[data-theme="light"] .theme-toggle .icon-moon {
-    display: block;
-}
-
-@media (max-width: 480px) {
-    .nav-right {
-        gap: 6px;
-    }
-
-    .theme-toggle {
-        width: 40px;
-        height: 40px;
-    }
-}
-
 /* ===== RESPONSIVE ===== */
 @media (max-width: 768px) {
     .navbar {

@@ -147,57 +147,16 @@ body {
     display: none !important;
 }
 
-/* ===== TOP BAR: right side, light/dark switch (theme.js) ===== */
+/* ===== TOP BAR: right side ===== */
 .nav-right {
     display: flex;
     align-items: center;
     gap: 10px;
 }
 
-.theme-toggle {
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    width: 44px;
-    height: 44px;
-    padding: 0;
-    background: rgba(var(--secondary-rgb), 0.05);
-    border: 1px solid rgba(var(--accent-rgb), 0.3);
-    border-radius: 50%;
-    color: var(--secondary);
-    cursor: pointer;
-    transition: background 0.2s, border-color 0.2s, color 0.2s;
-}
-
-.theme-toggle:hover {
-    background: rgba(var(--accent-rgb), 0.12);
-    border-color: var(--accent);
-    color: var(--accent);
-}
-
-.theme-toggle:focus-visible {
-    outline: 2px solid var(--secondary);
-    outline-offset: 2px;
-}
-
-/* Dark mode shows a sun (switch to light), light mode a moon */
-.theme-toggle .icon-moon,
-:root[data-theme="light"] .theme-toggle .icon-sun {
-    display: none;
-}
-
-:root[data-theme="light"] .theme-toggle .icon-moon {
-    display: block;
-}
-
 @media (max-width: 480px) {
     .nav-right {
         gap: 6px;
-    }
-
-    .theme-toggle {
-        width: 40px;
-        height: 40px;
     }
 }
 
@@ -1016,25 +975,101 @@ a.notif-row:hover {
     outline-offset: 2px;
 }
 
-/* Filters above the cards (home.js) */
-.filters {
+/* Filters: one button above the cards that opens the choices (home.js) */
+.filter-bar {
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 10px 16px;
+    margin: -8px 0 24px;
+}
+
+.filter-menu {
+    position: relative;
+}
+
+.filter-btn {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    padding: 9px 14px;
+    border: 1px solid rgba(var(--accent-rgb), 0.35);
+    border-radius: 999px;
+    background: rgba(var(--surface-rgb), 0.6);
+    color: var(--secondary);
+    font: inherit;
+    font-size: 14px;
+    font-weight: 600;
+    cursor: pointer;
+    transition: background 0.2s, border-color 0.2s;
+}
+
+.filter-btn:hover,
+.filter-btn[aria-expanded="true"] {
+    border-color: var(--accent);
+    background: rgba(var(--accent-rgb), 0.12);
+}
+
+.filter-btn:focus-visible {
+    outline: 2px solid var(--secondary);
+    outline-offset: 2px;
+}
+
+.filter-btn[aria-expanded="true"] .profile-caret {
+    transform: rotate(180deg);
+}
+
+/* How many filters are on */
+.filter-count {
+    min-width: 20px;
+    height: 20px;
+    padding: 0 6px;
+    border-radius: 999px;
+    background: var(--accent);
+    color: var(--on-accent);
+    font-size: 12px;
+    font-weight: 700;
+    line-height: 20px;
+    text-align: center;
+}
+
+.filter-panel {
+    position: absolute;
+    top: calc(100% + 8px);
+    left: 0;
+    z-index: 50;
+    width: 380px;
     display: flex;
     flex-direction: column;
     gap: 10px;
-    margin: -8px 0 24px;
+    padding: 16px;
+    background: var(--surface);
+    border: 1px solid rgba(var(--accent-rgb), 0.3);
+    border-radius: 12px;
+    box-shadow: 0 15px 40px rgba(0, 0, 0, 0.45);
+    animation: fadeIn 0.15s ease;
+}
+
+.filter-group-label {
+    font-size: 12px;
+    font-weight: 600;
+    text-transform: uppercase;
+    letter-spacing: 0.5px;
+    color: rgba(var(--secondary-rgb), 0.6);
 }
 
 .chip-row {
     display: flex;
     flex-wrap: wrap;
     gap: 8px;
+    margin-bottom: 4px;
 }
 
 .chip {
     padding: 7px 14px;
     border: 1px solid rgba(var(--accent-rgb), 0.3);
     border-radius: 999px;
-    background: rgba(var(--surface-rgb), 0.6);
+    background: rgba(var(--secondary-rgb), 0.04);
     color: var(--secondary);
     font: inherit;
     font-size: 13px;
@@ -1059,11 +1094,38 @@ a.notif-row:hover {
     outline-offset: 2px;
 }
 
+.filter-panel-footer {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding-top: 12px;
+    border-top: 1px solid rgba(var(--accent-rgb), 0.15);
+}
+
+.filter-panel-footer .link-btn {
+    align-self: auto;
+}
+
+.filter-done {
+    padding: 8px 20px;
+    border: none;
+    border-radius: 8px;
+    background: var(--accent);
+    color: var(--on-accent);
+    font: inherit;
+    font-size: 14px;
+    font-weight: 700;
+    cursor: pointer;
+}
+
+.filter-done:hover {
+    background: var(--accent-dark);
+}
+
 .filter-summary {
     display: flex;
     align-items: center;
     gap: 12px;
-    margin: -10px 0 16px;
     font-size: 14px;
     color: rgba(var(--secondary-rgb), 0.7);
 }
@@ -1072,18 +1134,19 @@ a.notif-row:hover {
     align-self: auto;
 }
 
-/* Phones: each row of chips scrolls sideways instead of wrapping */
-@media (max-width: 600px) {
-    .chip-row {
-        flex-wrap: nowrap;
-        overflow-x: auto;
-        scrollbar-width: none;
-        margin: 0 -15px;
-        padding: 2px 15px;
+/* Phones: the panel spans the width of the page */
+@media (max-width: 480px) {
+    .filter-menu {
+        position: static;
     }
 
-    .chip-row::-webkit-scrollbar {
-        display: none;
+    .filter-bar {
+        position: relative;
+    }
+
+    .filter-panel {
+        width: auto;
+        right: 0;
     }
 }
 
@@ -1537,31 +1600,40 @@ a.notif-row:hover {
     }
 }
 
-/* The whole popup scrolls (photo included); the footer with the main button stays at the bottom */
+/* The popup: everything above the footer scrolls (photo included); the footer with the main
+   button stays underneath, outside the scrolling part, so the scroll bar stops above it */
 .modal {
+    display: flex;
+    flex-direction: column;
     background: linear-gradient(135deg, var(--surface) 0%, var(--surface-2) 100%);
     border: 1px solid rgba(var(--accent-rgb), 0.3);
     border-radius: 15px;
     width: 100%;
     max-height: 85vh;
-    overflow-y: auto;
-    overscroll-behavior: contain;
-    scrollbar-width: thin;
-    scrollbar-color: rgba(var(--accent-rgb), 0.5) transparent;
+    overflow: hidden;
     animation: slideUp 0.3s ease;
     box-shadow: 0 20px 60px rgba(var(--accent-rgb), 0.2);
 }
 
-.modal::-webkit-scrollbar {
+.modal-scroll {
+    flex: 1 1 auto;
+    min-height: 0;
+    overflow-y: auto;
+    overscroll-behavior: contain;
+    scrollbar-width: thin;
+    scrollbar-color: rgba(var(--accent-rgb), 0.5) transparent;
+}
+
+.modal-scroll::-webkit-scrollbar {
     width: 8px;
 }
 
-.modal::-webkit-scrollbar-thumb {
+.modal-scroll::-webkit-scrollbar-thumb {
     background: rgba(var(--accent-rgb), 0.5);
     border-radius: 4px;
 }
 
-.modal::-webkit-scrollbar-track {
+.modal-scroll::-webkit-scrollbar-track {
     background: transparent;
 }
 
@@ -1570,9 +1642,7 @@ a.notif-row:hover {
 }
 
 .modal-footer {
-    position: sticky;
-    bottom: 0;
-    z-index: 1;
+    flex-shrink: 0;
     padding: 16px 30px 24px;
     border-top: 1px solid rgba(var(--accent-rgb), 0.15);
     background: rgba(var(--surface-2-rgb), 0.97);
@@ -2204,7 +2274,7 @@ a.notif-row:hover {
     overflow: hidden;
     border: 1px solid rgba(var(--accent-rgb), 0.25);
     background: var(--surface);
-    z-index: 0; /* keep Leaflet's layers under the sticky footer */
+    z-index: 0; /* keep Leaflet's layers inside the popup's scrolling part */
     position: relative;
 }
 

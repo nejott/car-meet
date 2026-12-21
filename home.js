@@ -26,10 +26,10 @@ import { auth, db } from "./firebase-init.js";
 import {
     MEET_TYPES,
     MAX_DURATION_HOURS,
+    DEFAULT_DURATION_HOURS,
     el,
     formatWhen,
     dateParts,
-    formatDuration,
     meetFromDoc,
     hasEnded,
     meetPicture,
@@ -243,12 +243,48 @@ function matchesFilters(meet) {
     return true;
 }
 
+// The chips in the panel, and the number on the Filters button
 function showChips() {
     document.querySelectorAll("#filters .chip").forEach(chip => {
         const on = chip.dataset.when ? chip.dataset.when === filterWhen : chip.dataset.type === filterType;
         chip.setAttribute("aria-pressed", String(on));
     });
+    const count = (filterWhen !== "any" ? 1 : 0) + (filterType !== "all" ? 1 : 0);
+    const badge = document.getElementById("filter-count");
+    badge.textContent = String(count);
+    badge.hidden = count === 0;
+    filterButton.setAttribute("aria-label", count ? `Filters (${count} on)` : "Filters");
 }
+
+// The Filters button opens a panel with the choices; it stays open while choosing
+const filterButton = document.getElementById("filter-btn");
+const filterPanel = document.getElementById("filters");
+
+function setFiltersOpen(open) {
+    filterPanel.hidden = !open;
+    filterButton.setAttribute("aria-expanded", String(open));
+}
+
+filterButton.addEventListener("click", () => setFiltersOpen(filterPanel.hidden));
+document.getElementById("filter-done").addEventListener("click", () => {
+    setFiltersOpen(false);
+    filterButton.focus();
+});
+document.getElementById("filter-reset").addEventListener("click", () => {
+    filterWhen = "any";
+    filterType = "all";
+    showChips();
+    renderCards();
+});
+document.addEventListener("click", e => {
+    if (!filterPanel.hidden && !filterPanel.contains(e.target) && !filterButton.contains(e.target)) setFiltersOpen(false);
+});
+document.addEventListener("keydown", e => {
+    if (e.key === "Escape" && !filterPanel.hidden) {
+        setFiltersOpen(false);
+        filterButton.focus();
+    }
+});
 
 // Keep ?q= in the address, so a reload or a shared link keeps the search
 function rememberSearch() {
@@ -396,7 +432,6 @@ function renderDialog() {
     hostLink.href = profileUrl(meet.createdBy);
     document.getElementById("modalHost").replaceChildren("Hosted by ", hostLink);
     document.getElementById("modalDateTime").textContent = formatWhen(meet.startsAt);
-    document.getElementById("modalDuration").textContent = formatDuration(meet.durationHours);
     document.getElementById("modalDescription").textContent = meet.description || "No description.";
 
     const location = document.getElementById("modalLocation");
@@ -730,7 +765,6 @@ function openMeetForm(meet = null) {
         f.type.value = meet.type;
         f.location.value = meet.location;
         f.startsAt.value = toLocalInputValue(meet.startsAt);
-        f.durationHours.value = String(meet.durationHours);
         f.description.value = meet.description;
         setPlace(meet.lat !== null ? { label: meet.location, lat: meet.lat, lng: meet.lng } : null);
         // A meet that has already started keeps its time unless the host picks a new one
@@ -812,7 +846,6 @@ createForm.addEventListener("submit", async e => {
     const type = f.type.value;
     const location = f.location.value.trim();
     const startsAt = new Date(f.startsAt.value);
-    const durationHours = parseInt(f.durationHours.value, 10);
     const description = f.description.value.trim();
 
     // When editing, an unchanged date and time is kept as it was (even if the meet has started)
@@ -824,7 +857,6 @@ createForm.addEventListener("submit", async e => {
     if (isNaN(startsAt.getTime())) return showCreateError("Pick a date and time.");
     if (!timeUnchanged && startsAt <= new Date()) return showCreateError("The date and time must be in the future.");
     if (startsAt > new Date(Date.now() + 365 * 24 * 3600 * 1000)) return showCreateError("Meets can be at most a year ahead.");
-    if (!(durationHours >= 1 && durationHours <= MAX_DURATION_HOURS)) return showCreateError("Pick a duration.");
 
     createSubmit.disabled = true;
     createMessage.textContent = "";
@@ -835,7 +867,6 @@ createForm.addEventListener("submit", async e => {
                 title,
                 type,
                 location,
-                durationHours,
                 description
             };
             if (pickedPlace) {
@@ -868,7 +899,7 @@ createForm.addEventListener("submit", async e => {
             type,
             location,
             startsAt: Timestamp.fromDate(startsAt),
-            durationHours,
+            durationHours: DEFAULT_DURATION_HOURS, // not asked for: only decides when the meet leaves the list
             description,
             createdBy: currentUser.uid,
             creatorName: userName(),
