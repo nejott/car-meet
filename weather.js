@@ -5,6 +5,7 @@
 // place's name; it isn't saved in Firestore or shown to anyone. The last place used is remembered in
 // this browser (localStorage) so the popup opens straight away next time.
 import { el } from "./shared.js";
+import { icon } from "./icons.js";
 import { attachPlaceSearch, placeName } from "./places.js";
 
 const FORECAST_URL = "https://api.open-meteo.com/v1/forecast";
@@ -122,22 +123,16 @@ function showStatus(text, isError = false) {
     body.replaceChildren(el("p", "weather-status" + (isError ? " error" : ""), text));
 }
 
-// "💧 40%" with the drop as a silhouette (empty when there's no figure)
+// A drop and "40%" (empty when there's no figure)
 function rainLabel(rain) {
     const label = el("span", "weather-hour-rain");
-    if (rain !== null) label.append(emoji("💧"), `${rain}%`);
+    if (rain !== null) label.append(icon("drop", 12), `${rain}%`);
     return label;
-}
-
-function emoji(char) {
-    const span = el("span", "emoji", char);
-    span.setAttribute("aria-hidden", "true");
-    return span;
 }
 
 // The place name under the title, with a pin when it's the visitor's own location
 function setPlaceLabel(text, pin) {
-    placeLabel.replaceChildren(...(pin ? [emoji("📍"), " "] : []), text);
+    placeLabel.replaceChildren(...(pin ? [icon("pin", 16), " "] : []), text);
 }
 
 // Grey placeholders shaped like the forecast while it loads

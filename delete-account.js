@@ -1,4 +1,5 @@
-// Delete account page: removes the user's meets, sign-ups and profile, then the account itself.
+// Delete account page: removes the user's meets, sign-ups, comments, follows, notifications
+// and profile, then the account itself.
 import {
     onAuthStateChanged,
     EmailAuthProvider,
@@ -38,23 +39,34 @@ async function commitInChunks(writes) {
 async function deleteEverything(user) {
     const writes = [];
 
-    // 1. Meets you host: everyone's sign-ups first, then the meet itself
+    // 1. Meets you host: everyone's sign-ups and comments first, then the meet itself
     const hosted = await getDocs(query(collection(db, "meets"), where("createdBy", "==", user.uid)));
     const hostedIds = new Set();
     for (const meetDoc of hosted.docs) {
         hostedIds.add(meetDoc.id);
-        const signUps = await getDocs(collection(db, "meets", meetDoc.id, "attendees"));
+        const [signUps, comments] = await Promise.all([
+            getDocs(collection(db, "meets", meetDoc.id, "attendees")),
+            getDocs(collection(db, "meets", meetDoc.id, "comments"))
+        ]);
         signUps.docs.forEach(s => writes.push(batch => batch.delete(s.ref)));
+        comments.docs.forEach(c => writes.push(batch => batch.delete(c.ref)));
         writes.push(batch => batch.delete(meetDoc.ref));
     }
 
-    // 2. Your sign-ups on everyone else's meets (deleting one that doesn't exist does nothing)
+    // 2. On everyone else's meets: your sign-up, your comments, and the notifications they sent
+    //    the host (deleting one that doesn't exist does nothing)
     const allMeets = await getDocs(collection(db, "meets"));
-    allMeets.docs.forEach(meetDoc => {
-        if (!hostedIds.has(meetDoc.id)) {
-            writes.push(batch => batch.delete(doc(db, "meets", meetDoc.id, "attendees", user.uid)));
-        }
-    });
+    for (const meetDoc of allMeets.docs) {
+        if (hostedIds.has(meetDoc.id)) continue;
+        const hostId = meetDoc.data().createdBy;
+        writes.push(batch => batch.delete(doc(db, "meets", meetDoc.id, "attendees", user.uid)));
+        if (hostId) writes.push(batch => batch.delete(doc(db, "users", hostId, "notifications", `join_${meetDoc.id}_${user.uid}`)));
+        const mine = await getDocs(query(collection(db, "meets", meetDoc.id, "comments"), where("uid", "==", user.uid)));
+        mine.docs.forEach(c => {
+            writes.push(batch => batch.delete(c.ref));
+            if (hostId) writes.push(batch => batch.delete(doc(db, "users", hostId, "notifications", "comment_" + c.id)));
+        });
+    }
 
     // 3. Who you follow and who follows you, on both sides
     const [following, followers] = await Promise.all([
@@ -64,13 +76,16 @@ async function deleteEverything(user) {
     following.docs.forEach(f => {
         writes.push(batch => batch.delete(f.ref));
         writes.push(batch => batch.delete(doc(db, "users", f.id, "followers", user.uid)));
+        writes.push(batch => batch.delete(doc(db, "users", f.id, "notifications", "follow_" + user.uid)));
     });
     followers.docs.forEach(f => {
         writes.push(batch => batch.delete(f.ref));
         writes.push(batch => batch.delete(doc(db, "users", f.id, "following", user.uid)));
     });
 
-    // 4. Your public profile
+    // 4. Your notifications and your public profile
+    const notifications = await getDocs(collection(db, "users", user.uid, "notifications"));
+    notifications.docs.forEach(n => writes.push(batch => batch.delete(n.ref)));
     writes.push(batch => batch.delete(doc(db, "users", user.uid)));
 
     await commitInChunks(writes);

@@ -12,6 +12,8 @@ import { auth, isConfigured } from "./firebase-init.js";
 import { avatarElement } from "./shared.js";
 import { ensureOwnProfile } from "./profiles.js";
 import { setupFriendsPanel } from "./friends.js";
+import { setupNotifications } from "./notifications.js";
+import { iconHtml } from "./icons.js";
 
 // ---------- Messages ----------
 
@@ -133,23 +135,37 @@ if (loginForm && registerForm) {
 
 const NAV_HTML = `
     <a href="index.html" class="nav-logo-link">NGEBUT</a>
+    <form class="nav-search" id="nav-search" role="search" action="index.html">
+        ${iconHtml("search", 18, "nav-search-icon")}
+        <input type="search" name="q" id="nav-search-input" placeholder="Search meets" aria-label="Search meets" autocomplete="off" maxlength="60">
+        <button type="button" class="nav-search-close" id="nav-search-close" aria-label="Close search">${iconHtml("close", 18)}</button>
+    </form>
     <div class="nav-right">
-    <button type="button" class="theme-toggle" aria-label="Switch theme">
-        <svg class="icon-sun" viewBox="0 0 24 24" width="20" height="20" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M6.34 17.66l-1.41 1.41M19.07 4.93l-1.41 1.41"/></svg>
-        <svg class="icon-moon" viewBox="0 0 24 24" width="20" height="20" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"/></svg>
+    <button type="button" class="nav-icon-btn nav-search-open" id="nav-search-open" aria-label="Search meets" title="Search meets">${iconHtml("search", 20)}</button>
+    <button type="button" class="theme-toggle" id="nav-theme" data-theme-toggle aria-label="Switch theme">
+        ${iconHtml("sun", 20, "icon-sun")}
+        ${iconHtml("moon", 20, "icon-moon")}
     </button>
     <a href="login.html" class="login-btn" id="nav-login" hidden>Login</a>
     <div class="nav-user" id="nav-user" hidden>
-        <div class="friends-menu">
-            <button type="button" class="friends-btn" id="friends-btn" aria-label="Friends" title="Friends"
-                    aria-expanded="false" aria-controls="friends-panel">
-                <svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true" fill="none" stroke="currentColor"
-                     stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-                    <path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/>
-                    <path d="M22 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/>
-                </svg>
+        <a href="my-meets.html" class="nav-link" id="nav-my-meets">My meets</a>
+        <div class="notif-menu">
+            <button type="button" class="nav-icon-btn" id="notif-btn" aria-label="Notifications" title="Notifications"
+                    aria-expanded="false" aria-controls="notif-panel">
+                ${iconHtml("bell", 21)}
+                <span class="notif-badge" id="notif-badge" aria-hidden="true" hidden></span>
             </button>
-            <div class="friends-panel" id="friends-panel" role="dialog" aria-label="Friends" hidden>
+            <div class="nav-panel notif-panel" id="notif-panel" role="dialog" aria-label="Notifications" hidden>
+                <div class="nav-panel-title">Notifications</div>
+                <div class="notif-list"></div>
+            </div>
+        </div>
+        <div class="friends-menu">
+            <button type="button" class="nav-icon-btn friends-btn" id="friends-btn" aria-label="Friends" title="Friends"
+                    aria-expanded="false" aria-controls="friends-panel">
+                ${iconHtml("users", 22)}
+            </button>
+            <div class="nav-panel friends-panel" id="friends-panel" role="dialog" aria-label="Friends" hidden>
                 <input type="search" class="friends-search" placeholder="Find members by name" aria-label="Find members by name" autocomplete="off" maxlength="50">
                 <div class="friends-tabs" role="tablist">
                     <button type="button" class="friends-tab is-selected" role="tab" data-tab="following" aria-selected="true">Following <span class="friends-tab-count"></span></button>
@@ -169,9 +185,13 @@ const NAV_HTML = `
                 <span class="dropdown-name" id="dropdown-name"></span>
                 <span class="dropdown-email" id="dropdown-email"></span>
             </div>
-            <a href="profile.html" class="dropdown-item"><span class="emoji" aria-hidden="true">👤</span> My profile</a>
-            <a href="settings.html" class="dropdown-item"><span class="emoji" aria-hidden="true">⚙️</span> Settings</a>
-            <button type="button" class="dropdown-item dropdown-logout" id="logout-btn">↪ Log out</button>
+            <a href="profile.html" class="dropdown-item">${iconHtml("user", 18)} My profile</a>
+            <a href="my-meets.html" class="dropdown-item dropdown-my-meets">${iconHtml("calendar", 18)} My meets</a>
+            <a href="settings.html" class="dropdown-item">${iconHtml("settings", 18)} Settings</a>
+            <button type="button" class="dropdown-item dropdown-theme" role="switch" aria-checked="true" data-theme-toggle>
+                ${iconHtml("moon", 18)} Dark mode <span class="switch" aria-hidden="true"></span>
+            </button>
+            <button type="button" class="dropdown-item dropdown-logout" id="logout-btn">${iconHtml("logout", 18)} Log out</button>
         </div>
         </div>
     </div>
@@ -190,6 +210,7 @@ export function refreshNav(user, profile) {
     if (!navbar) return;
     document.getElementById("nav-login").hidden = Boolean(user);
     document.getElementById("nav-user").hidden = !user;
+    document.getElementById("nav-theme").hidden = Boolean(user); // signed in, it's in the profile menu
     if (!user) return;
     const name = (profile && profile.name) || user.displayName || "Member";
     document.getElementById("nav-avatar").replaceChildren(avatarElement({ name, photo: profile && profile.photo }, "nav-avatar-inner"));
@@ -204,7 +225,7 @@ if (navbar) {
 
     // Mark the page we're on in the menu
     const page = location.pathname.split("/").pop() || "index.html";
-    navbar.querySelectorAll(".dropdown-item[href]").forEach(link => {
+    navbar.querySelectorAll(".dropdown-item[href], .nav-link").forEach(link => {
         if (link.getAttribute("href") === page && !location.search) link.setAttribute("aria-current", "page");
     });
 
@@ -232,18 +253,56 @@ if (navbar) {
 
     document.getElementById("logout-btn").addEventListener("click", logOut);
 
-    // Friends panel: opening it closes the profile menu, and the other way round
+    // Friends and notifications panels: opening one closes the others and the profile menu
     const friendsButton = document.getElementById("friends-btn");
+    const notifButton = document.getElementById("notif-btn");
     const friends = setupFriendsPanel({
         button: friendsButton,
         panel: document.getElementById("friends-panel"),
         getUser: () => auth && auth.currentUser
     });
-    friendsButton.addEventListener("click", () => setDropdown(false));
-    profileButton.addEventListener("click", () => friends.close());
+    const notifications = setupNotifications({
+        button: notifButton,
+        panel: document.getElementById("notif-panel"),
+        badge: document.getElementById("notif-badge")
+    });
+    friendsButton.addEventListener("click", () => {
+        setDropdown(false);
+        notifications.close();
+    });
+    notifButton.addEventListener("click", () => {
+        setDropdown(false);
+        friends.close();
+    });
+    profileButton.addEventListener("click", () => {
+        friends.close();
+        notifications.close();
+    });
+
+    // Search: typing on the home page filters the meets (home.js); elsewhere Enter opens the
+    // home page with the search (index.html?q=...). On phones the box opens from a button.
+    const searchForm = document.getElementById("nav-search");
+    const searchInput = document.getElementById("nav-search-input");
+    const setSearchOpen = open => {
+        navbar.classList.toggle("is-searching", open);
+        if (open) searchInput.focus();
+    };
+    document.getElementById("nav-search-open").addEventListener("click", () => setSearchOpen(true));
+    document.getElementById("nav-search-close").addEventListener("click", () => setSearchOpen(false));
+    searchInput.addEventListener("keydown", e => {
+        if (e.key === "Escape" && navbar.classList.contains("is-searching")) setSearchOpen(false);
+    });
+    searchForm.addEventListener("submit", e => {
+        if (!searchInput.value.trim()) e.preventDefault();
+    });
+    if (page === "index.html" || page === "") {
+        searchInput.value = new URLSearchParams(location.search).get("q") || "";
+        if (searchInput.value) navbar.classList.add("is-searching"); // phones: keep the search showing
+    }
 
     if (auth) {
         onAuthStateChanged(auth, async user => {
+            notifications.setUser(user);
             refreshNav(user, null);
             if (!user) return;
             try {

@@ -105,6 +105,29 @@ service cloud.firestore {
           && (request.auth.uid == userId
               || get(/databases/$(database)/documents/meets/$(meetId)).data.createdBy == request.auth.uid);
       }
+
+      // meets/{meetId}/comments/{commentId}: comments under a meet (comments.js).
+      match /comments/{commentId} {
+
+        // Anyone can read them.
+        allow read: if true;
+
+        // Signed-in users can comment as themselves on a meet that exists. No editing.
+        // The length limit matches MAX_COMMENT_CHARS in comments.js.
+        allow create: if signedIn()
+          && exists(/databases/$(database)/documents/meets/$(meetId))
+          && request.resource.data.keys().hasOnly(['uid', 'name', 'text', 'createdAt'])
+          && request.resource.data.uid == request.auth.uid
+          && isText(request.resource.data.name, 1, 50)
+          && isText(request.resource.data.text, 1, 500)
+          && request.resource.data.createdAt == request.time;
+
+        // The writer can delete their comment; the host can delete any comment on their meet
+        // (also used when cancelling it).
+        allow delete: if signedIn()
+          && (resource.data.uid == request.auth.uid
+              || get(/databases/$(database)/documents/meets/$(meetId)).data.createdBy == request.auth.uid);
+      }
     }
 
     // A profile picture: a small square JPEG "data:" URL (MAX_AVATAR_CHARS in shared.js).
@@ -174,6 +197,67 @@ service cloud.firestore {
 
         allow delete: if signedIn() && (request.auth.uid == userId || request.auth.uid == followerId);
       }
+
+      // users/{userId}/notifications/{noteId}: what the bell in the nav bar shows (notifications.js).
+      // Others can only send ones that match something they really did, each with a fixed id
+      // so it can't be sent twice.
+      match /notifications/{noteId} {
+
+        // Only the person they're for can see them.
+        allow read: if signedIn() && request.auth.uid == userId;
+
+        allow create: if signedIn()
+          && request.auth.uid != userId
+          && isValidNotification(request.resource.data)
+          && request.resource.data.fromUid == request.auth.uid
+          && matchesWhatHappened(database, userId, noteId, request.resource.data);
+
+        // The owner can only mark them as read.
+        allow update: if signedIn()
+          && request.auth.uid == userId
+          && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['read'])
+          && request.resource.data.read == true;
+
+        // The owner can delete any; the sender can take back theirs (unfollow, leave, delete a comment).
+        // Deleting one that doesn't exist is allowed, so taking back never fails.
+        allow delete: if signedIn()
+          && (request.auth.uid == userId
+              || resource == null
+              || resource.data.fromUid == request.auth.uid);
+      }
+    }
+
+    function isValidNotification(data) {
+      return data.keys().hasOnly(['type', 'fromUid', 'fromName', 'meetId', 'meetTitle', 'text', 'createdAt', 'read'])
+        && data.type in ['follow', 'join', 'comment', 'cancel']
+        && isText(data.fromName, 1, 50)
+        && (!('meetId' in data) || isText(data.meetId, 1, 100))
+        && (!('meetTitle' in data) || isText(data.meetTitle, 1, 60))
+        && (!('text' in data) || isText(data.text, 1, 120))
+        && data.createdAt == request.time
+        && data.read == false;
+    }
+
+    // follow_{me}:            I follow userId.
+    // join_{meetId}_{me}:     I'm going to a meet userId hosts.
+    // comment_{commentId}:    I wrote that comment, on a meet userId hosts.
+    // cancel_{meetId}:        I'm the host and I'm deleting the meet in the same batch.
+    function matchesWhatHappened(database, userId, noteId, data) {
+      return (data.type == 'follow'
+          && noteId == 'follow_' + request.auth.uid
+          && exists(/databases/$(database)/documents/users/$(userId)/followers/$(request.auth.uid)))
+        || (data.type == 'join'
+          && noteId == 'join_' + data.meetId + '_' + request.auth.uid
+          && get(/databases/$(database)/documents/meets/$(data.meetId)).data.createdBy == userId
+          && exists(/databases/$(database)/documents/meets/$(data.meetId)/attendees/$(request.auth.uid)))
+        || (data.type == 'comment'
+          && noteId.matches('comment_[A-Za-z0-9]+')
+          && get(/databases/$(database)/documents/meets/$(data.meetId)).data.createdBy == userId
+          && get(/databases/$(database)/documents/meets/$(data.meetId)/comments/$(noteId.split('_')[1])).data.uid == request.auth.uid)
+        || (data.type == 'cancel'
+          && noteId == 'cancel_' + data.meetId
+          && get(/databases/$(database)/documents/meets/$(data.meetId)).data.createdBy == request.auth.uid
+          && !existsAfter(/databases/$(database)/documents/meets/$(data.meetId)));
     }
 
     // Everything else is locked.

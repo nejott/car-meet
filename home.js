@@ -3,6 +3,7 @@
 // Firestore layout:
 //   meets/{meetId}                     one meet (title, type, location, startsAt, photo, ...)
 //   meets/{meetId}/attendees/{userId}  one document per person going
+//   meets/{meetId}/comments/{id}       comments under the meet (comments.js)
 // firestore.rules checks every write, so keep the two in step.
 import { onAuthStateChanged } from "https://www.gstatic.com/firebasejs/13.5.1/firebase-auth.js";
 import {
@@ -13,6 +14,7 @@ import {
     orderBy,
     onSnapshot,
     setDoc,
+    getDocs,
     updateDoc,
     deleteDoc,
     deleteField,
@@ -37,6 +39,9 @@ import {
 } from "./shared.js";
 import { getProfile } from "./profiles.js";
 import { attachPlaceSearch, showMap, mapsLink } from "./places.js";
+import { icon } from "./icons.js";
+import { setupComments, commentsRef } from "./comments.js";
+import { notify, unnotify, notificationData } from "./notifications.js";
 
 const MAX_AVATARS = 12;
 
@@ -57,8 +62,13 @@ let mapShownFor = null;      // "meetId lat lng" the popup map is showing, so it
 const profiles = {};         // uid -> public profile (or null), for attendee pictures
 const loadingProfiles = new Set();
 
-// index.html#meet=ID opens that meet once it has loaded (used by the profile page)
+// index.html#meet=ID opens that meet once it has loaded (profile page, notifications, shared links)
 let meetToOpen = new URLSearchParams(location.hash.slice(1)).get("meet");
+
+// Filters above the cards, and the search box in the nav bar (index.html?q=... from other pages)
+let filterWhen = "any";   // "any" | "today" | "weekend" | "week"
+let filterType = "all";   // "all" or one of MEET_TYPES
+let searchText = (new URLSearchParams(location.search).get("q") || "").trim();
 
 const grid = document.getElementById("event-grid");
 const dialog = document.getElementById("event-dialog");
@@ -83,6 +93,19 @@ const photoRemove = document.getElementById("photo-remove");
 const locationInput = document.getElementById("location-input");
 const locationHint = document.getElementById("location-hint");
 const mapBox = document.getElementById("modalMap");
+const shareButton = document.getElementById("share-btn");
+const shareLabel = document.getElementById("share-label");
+const filterSummary = document.getElementById("filter-summary");
+const navSearch = document.getElementById("nav-search-input"); // made by auth.js, which runs first
+
+const comments = setupComments({
+    title: document.getElementById("comments-title"),
+    list: document.getElementById("comment-list"),
+    form: document.getElementById("comment-form"),
+    input: document.getElementById("comment-input"),
+    loginNote: document.getElementById("comment-login"),
+    getUser: () => currentUser
+});
 
 // ---------- Helpers ----------
 
@@ -118,12 +141,6 @@ function loadProfiles(uids) {
     });
 }
 
-// An emoji shown as a plain silhouette (see .emoji in home-page.css)
-function emoji(char) {
-    const span = el("span", "emoji", char);
-    span.setAttribute("aria-hidden", "true");
-    return span;
-}
 
 // "2025-01-31T18:30" in local time, for datetime-local inputs
 function toLocalInputValue(date) {
@@ -146,6 +163,7 @@ function renderCards() {
         grid.append(el("p", "grid-status", "Couldn't load meets right now. Try refreshing the page."));
         return;
     }
+    filterSummary.hidden = true;
     if (meets.length === 0) {
         const empty = el("div", "grid-empty");
         const button = el("button", "create-btn", "+ Create a meet");
@@ -160,7 +178,117 @@ function renderCards() {
         return;
     }
 
-    meets.forEach(meet => grid.append(meetCard(meet)));
+    const shown = meets.filter(matchesFilters);
+    if (filtersActive()) {
+        const words = searchText ? ` for "${searchText}"` : "";
+        document.getElementById("filter-summary-text").textContent =
+            `${shown.length} of ${meets.length} ${meets.length === 1 ? "meet" : "meets"}${words}`;
+        filterSummary.hidden = false;
+    }
+    if (shown.length === 0) {
+        const empty = el("div", "grid-empty");
+        const button = el("button", "secondary-btn", "Clear filters");
+        button.type = "button";
+        button.addEventListener("click", clearFilters);
+        empty.append(
+            el("p", "grid-empty-title", "No meets match"),
+            el("p", "grid-status", "Try another day or type, or search for something else."),
+            button
+        );
+        grid.append(empty);
+        return;
+    }
+    shown.forEach(meet => grid.append(meetCard(meet)));
+}
+
+// ---------- Filters and search ----------
+
+function filtersActive() {
+    return filterWhen !== "any" || filterType !== "all" || searchText !== "";
+}
+
+// This weekend: Saturday 00:00 to Monday 00:00 (the current one on a Saturday or Sunday)
+function weekendRange(now) {
+    const start = new Date(now);
+    start.setHours(0, 0, 0, 0);
+    const day = start.getDay(); // 0 = Sunday, 6 = Saturday
+    start.setDate(start.getDate() + (day === 0 ? -1 : 6 - day));
+    const end = new Date(start);
+    end.setDate(end.getDate() + 2);
+    return [start, end];
+}
+
+function matchesFilters(meet) {
+    const now = new Date();
+    const start = meet.startsAt;
+    const end = new Date(start.getTime() + meet.durationHours * 3600 * 1000);
+
+    if (filterWhen === "today") {
+        const tomorrow = new Date(now);
+        tomorrow.setHours(24, 0, 0, 0);
+        if (start >= tomorrow) return false;
+    } else if (filterWhen === "weekend") {
+        const [from, to] = weekendRange(now);
+        if (start >= to || end <= from) return false;
+    } else if (filterWhen === "week") {
+        if (start.getTime() >= now.getTime() + 7 * 24 * 3600 * 1000) return false;
+    }
+
+    if (filterType !== "all" && meet.type !== filterType) return false;
+
+    if (searchText) {
+        const haystack = [meet.title, meet.location, meet.creatorName, meet.type, meet.description].join(" ").toLowerCase();
+        return searchText.toLowerCase().split(/\s+/).every(word => haystack.includes(word));
+    }
+    return true;
+}
+
+function showChips() {
+    document.querySelectorAll("#filters .chip").forEach(chip => {
+        const on = chip.dataset.when ? chip.dataset.when === filterWhen : chip.dataset.type === filterType;
+        chip.setAttribute("aria-pressed", String(on));
+    });
+}
+
+// Keep ?q= in the address, so a reload or a shared link keeps the search
+function rememberSearch() {
+    const url = location.pathname + (searchText ? "?q=" + encodeURIComponent(searchText) : "") + location.hash;
+    history.replaceState(null, "", url);
+}
+
+function clearFilters() {
+    filterWhen = "any";
+    filterType = "all";
+    searchText = "";
+    if (navSearch) navSearch.value = "";
+    rememberSearch();
+    showChips();
+    renderCards();
+}
+
+document.getElementById("filters").addEventListener("click", e => {
+    const chip = e.target.closest(".chip");
+    if (!chip) return;
+    if (chip.dataset.when) filterWhen = chip.dataset.when;
+    else filterType = chip.dataset.type;
+    showChips();
+    renderCards();
+});
+
+document.getElementById("filter-clear").addEventListener("click", clearFilters);
+
+if (navSearch) {
+    navSearch.value = searchText;
+    navSearch.addEventListener("input", () => {
+        searchText = navSearch.value.trim();
+        rememberSearch();
+        renderCards();
+    });
+    // On the home page the results show right away: Enter only closes the phone keyboard
+    navSearch.form.addEventListener("submit", e => {
+        e.preventDefault();
+        navSearch.blur();
+    });
 }
 
 // One meet: photo with the type on it, a calendar block, title / time / place, then host and how many are going
@@ -252,8 +380,9 @@ function updateAllCards() {
 function openMeet(meetId) {
     openMeetId = meetId;
     joinMessage.textContent = "";
+    resetShare();
     renderDialog();
-    dialog.showModal();
+    if (!dialog.open) dialog.showModal();
 }
 
 function renderDialog() {
@@ -311,6 +440,8 @@ function renderDialog() {
             avatars.append(el("span", "attendee-avatar attendee-more", "+" + (list.length - MAX_AVATARS)));
         }
     }
+
+    comments.show(meet);
 
     hostActions.hidden = !isHost(meet);
     cancelMeetButton.disabled = saving;
@@ -374,7 +505,9 @@ joinButton.addEventListener("click", async () => {
     if (!currentUser || !openMeetId || saving) return;
 
     const meetId = openMeetId;
+    const meet = meets.find(m => m.id === meetId);
     const ref = doc(db, "meets", meetId, "attendees", currentUser.uid);
+    const noteId = `join_${meetId}_${currentUser.uid}`; // "... is going to your meet", for the host
     saving = true;
     joinMessage.textContent = "";
     renderDialog();
@@ -382,10 +515,12 @@ joinButton.addEventListener("click", async () => {
     try {
         if (action === "join") {
             await setDoc(ref, { name: userName(), joinedAt: serverTimestamp() });
-            joinMessage.replaceChildren("You're in! See you there ", emoji("🚗"));
+            joinMessage.textContent = "You're in! See you there.";
+            if (meet) notify(meet.createdBy, noteId, { type: "join", meetId, meetTitle: meet.title });
         } else if (action === "leave") {
             await deleteDoc(ref);
             joinMessage.textContent = "You've left this meet.";
+            if (meet) unnotify(meet.createdBy, noteId);
         }
     } catch (error) {
         console.error(error);
@@ -395,6 +530,72 @@ joinButton.addEventListener("click", async () => {
         if (openMeetId === meetId) renderDialog();
     }
 });
+
+// ---------- Share ----------
+
+// A link that opens this meet's popup
+function meetLink(meetId) {
+    const url = new URL(location.href);
+    url.search = "";
+    url.hash = "meet=" + encodeURIComponent(meetId);
+    return url.href;
+}
+
+let shareTimer = null;
+
+function resetShare(text = "Share meet") {
+    clearTimeout(shareTimer);
+    shareLabel.textContent = text;
+    shareButton.classList.remove("is-done");
+}
+
+function shareDone(text) {
+    resetShare(text);
+    shareButton.classList.add("is-done");
+    shareTimer = setTimeout(() => resetShare(), 2500);
+}
+
+// Phones open their share sheet (WhatsApp, Instagram, ...); computers copy the link
+shareButton.addEventListener("click", async () => {
+    const meet = meets.find(m => m.id === openMeetId);
+    if (!meet) return;
+    const url = meetLink(meet.id);
+    const onPhone = window.matchMedia("(pointer: coarse)").matches;
+
+    if (onPhone && navigator.share) {
+        try {
+            await navigator.share({ title: meet.title, text: `${meet.title} · ${formatWhen(meet.startsAt)} · ${meet.location}`, url });
+            return;
+        } catch (error) {
+            if (error.name === "AbortError") return; // closed the share sheet
+        }
+    }
+    shareDone(await copyText(url) ? "Link copied!" : "Couldn't copy the link");
+});
+
+async function copyText(text) {
+    try {
+        await navigator.clipboard.writeText(text);
+        return true;
+    } catch {
+        // Older browsers, or no permission: copy from a hidden text box instead
+        const box = el("textarea");
+        box.value = text;
+        box.setAttribute("readonly", "");
+        box.style.position = "fixed";
+        box.style.opacity = "0";
+        dialog.append(box); // inside the popup, so the popup keeps the focus
+        box.select();
+        let copied = false;
+        try {
+            copied = document.execCommand("copy");
+        } catch {
+            copied = false;
+        }
+        box.remove();
+        return copied;
+    }
+}
 
 // Host only: "Cancel meet" first asks inside the popup; "Yes, cancel meet" does it
 function showCancelConfirm(show) {
@@ -435,9 +636,27 @@ cancelYesButton.addEventListener("click", async () => {
     saving = true;
     renderDialog();
     try {
+        // One batch holds at most 500 writes. Usually everything fits; if a meet has a huge
+        // number of comments, those are deleted first.
+        const commentDocs = (await getDocs(commentsRef(meet.id))).docs;
+        const people = attendees[meet.id] || [];
+        if (commentDocs.length + people.length > 400) {
+            for (let i = 0; i < commentDocs.length; i += 450) {
+                const chunk = writeBatch(db);
+                commentDocs.slice(i, i + 450).forEach(c => chunk.delete(c.ref));
+                await chunk.commit();
+            }
+            commentDocs.length = 0;
+        }
+
         const batch = writeBatch(db);
-        (attendees[meet.id] || []).forEach(person => {
-            batch.delete(doc(db, "meets", meet.id, "attendees", person.uid));
+        commentDocs.forEach(c => batch.delete(c.ref));
+        people.forEach(person => batch.delete(doc(db, "meets", meet.id, "attendees", person.uid)));
+        // Tell everyone who was going (saved together with the cancel, see firestore.rules)
+        const note = await notificationData({ type: "cancel", meetId: meet.id, meetTitle: meet.title });
+        const room = 490 - commentDocs.length - people.length;
+        people.filter(person => person.uid !== currentUser.uid).slice(0, Math.max(0, room)).forEach(person => {
+            batch.set(doc(db, "users", person.uid, "notifications", "cancel_" + meet.id), note);
         });
         batch.delete(doc(db, "meets", meet.id));
         await batch.commit();
@@ -458,6 +677,8 @@ dialog.addEventListener("click", e => {
 });
 dialog.addEventListener("close", () => {
     openMeetId = null;
+    comments.hide();
+    resetShare();
     cancelConfirm.hidden = true;  // start with the normal buttons next time
     hostButtons.hidden = false;
     mapShownFor = null; // redraw the map at the right size next time
@@ -471,10 +692,10 @@ function setPhoto(dataUrl) {
     photoRemove.hidden = !dataUrl;
     if (dataUrl) {
         photoPreview.src = dataUrl;
-        photoPickerText.replaceChildren(emoji("📷"), " Change photo");
+        photoPickerText.replaceChildren(icon("camera", 18), " Change photo");
     } else {
         photoPreview.removeAttribute("src");
-        photoPickerText.replaceChildren(emoji("📷"), " Add a photo");
+        photoPickerText.replaceChildren(icon("camera", 18), " Add a photo");
         photoInput.value = "";
     }
 }
@@ -482,7 +703,7 @@ function setPhoto(dataUrl) {
 function setPlace(place) {
     pickedPlace = place;
     locationHint.classList.toggle("is-pinned", Boolean(place));
-    if (place) locationHint.replaceChildren(emoji("📍"), " Pinned: the meet will show a map.");
+    if (place) locationHint.replaceChildren(icon("pin", 14), " Pinned: the meet will show a map.");
     else locationHint.textContent = "Pick one of the suggestions to show the place on a map.";
 }
 
@@ -750,6 +971,18 @@ function startListening() {
     );
 }
 
+// A link to index.html#meet=ID clicked while already on this page (e.g. in the notifications)
+window.addEventListener("hashchange", () => {
+    const id = new URLSearchParams(location.hash.slice(1)).get("meet");
+    if (!id) return;
+    if (meetsState !== "ready") {
+        meetToOpen = id; // opened once the meets have loaded
+        return;
+    }
+    history.replaceState(null, "", location.pathname + location.search);
+    if (meets.some(m => m.id === id)) openMeet(id);
+});
+
 // ---------- Start ----------
 
 if (db) {
@@ -760,6 +993,7 @@ if (db) {
         createButton.textContent = user ? "+ Create a meet" : "Log in to create a meet";
         updateAllCards();
         if (openMeetId) renderDialog();
+        comments.render();
     });
 } else {
     meetsState = "error";

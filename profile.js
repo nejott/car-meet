@@ -12,7 +12,7 @@ import {
     Timestamp
 } from "https://www.gstatic.com/firebasejs/13.5.1/firebase-firestore.js";
 import { auth, db } from "./firebase-init.js";
-import { MAX_DURATION_HOURS, el, formatWhen, meetFromDoc, hasEnded, meetPicture, avatarElement } from "./shared.js";
+import { MAX_DURATION_HOURS, el, meetFromDoc, hasEnded, avatarElement, meetRow } from "./shared.js";
 import { getProfile, ensureOwnProfile } from "./profiles.js";
 import { countFollows, isFollowing, followButton } from "./follows.js";
 
@@ -20,23 +20,6 @@ const requestedUid = new URLSearchParams(location.search).get("uid");
 const hostingList = document.getElementById("hosting-list");
 const goingList = document.getElementById("going-list");
 let shownUid = null;
-
-// One meet as a row; upcoming meets link to their popup on the home page
-function meetRow(meet) {
-    const ended = hasEnded(meet);
-    const row = el(ended ? "div" : "a", "meet-row" + (ended ? " is-ended" : ""));
-    if (!ended) row.href = "index.html#meet=" + encodeURIComponent(meet.id);
-
-    const info = el("span", "meet-row-info");
-    info.append(
-        el("span", "meet-row-title", meet.title),
-        el("span", "meet-row-meta", formatWhen(meet.startsAt)),
-        el("span", "meet-row-meta", meet.location)
-    );
-
-    row.append(meetPicture(meet, "meet-row-picture"), info, el("span", "meet-row-badge", ended ? "Ended" : meet.type));
-    return row;
-}
 
 // emptyParts: text and links shown when there are no meets
 function showList(container, meets, emptyParts) {

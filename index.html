@@ -22,6 +22,31 @@
                 <button type="button" class="create-btn" id="create-meet-btn">+ Create a meet</button>
             </div>
 
+            <!-- Filters: when and what type (home.js); the search box is in the nav bar -->
+            <div class="filters" id="filters">
+                <div class="chip-row" role="group" aria-label="When">
+                    <button type="button" class="chip" data-when="any" aria-pressed="true">Any time</button>
+                    <button type="button" class="chip" data-when="today" aria-pressed="false">Today</button>
+                    <button type="button" class="chip" data-when="weekend" aria-pressed="false">This weekend</button>
+                    <button type="button" class="chip" data-when="week" aria-pressed="false">Next 7 days</button>
+                </div>
+                <div class="chip-row" role="group" aria-label="Type">
+                    <button type="button" class="chip" data-type="all" aria-pressed="true">All types</button>
+                    <button type="button" class="chip" data-type="All Cars" aria-pressed="false">All Cars</button>
+                    <button type="button" class="chip" data-type="Bikes" aria-pressed="false">Bikes</button>
+                    <button type="button" class="chip" data-type="JDM" aria-pressed="false">JDM</button>
+                    <button type="button" class="chip" data-type="Euro" aria-pressed="false">Euro</button>
+                    <button type="button" class="chip" data-type="Muscle" aria-pressed="false">Muscle</button>
+                    <button type="button" class="chip" data-type="Exotic" aria-pressed="false">Exotic</button>
+                    <button type="button" class="chip" data-type="Classic" aria-pressed="false">Classic</button>
+                    <button type="button" class="chip" data-type="Off-road" aria-pressed="false">Off-road</button>
+                </div>
+            </div>
+            <p class="filter-summary" id="filter-summary" aria-live="polite" hidden>
+                <span id="filter-summary-text"></span>
+                <button type="button" class="link-btn" id="filter-clear">Clear filters</button>
+            </p>
+
             <!-- Cards are added by home.js -->
             <div class="event-grid" id="event-grid"></div>
         </section>
@@ -44,7 +69,7 @@
             <div class="modal-body">
                 <div class="modal-details">
                     <div class="detail-item">
-                        <div class="detail-icon emoji" aria-hidden="true">📍</div>
+                        <div class="detail-icon" aria-hidden="true"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M20 10c0 6-8 12-8 12s-8-6-8-12a8 8 0 0 1 16 0z"/><circle cx="12" cy="10" r="3"/></svg></div>
                         <div class="detail-content">
                             <div class="detail-label">Location</div>
                             <a class="detail-text detail-link" id="modalLocation" target="_blank" rel="noopener noreferrer"></a>
@@ -53,14 +78,14 @@
                     </div>
 
                     <div class="detail-item">
-                        <div class="detail-icon emoji" aria-hidden="true">📅</div>
+                        <div class="detail-icon" aria-hidden="true"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="18" rx="2"/><path d="M16 2v4M8 2v4M3 10h18"/></svg></div>
                         <div class="detail-content">
                             <div class="detail-label">Date & Time</div>
                             <div class="detail-text" id="modalDateTime"></div>
                         </div>
                     </div>
                     <div class="detail-item">
-                        <div class="detail-icon emoji" aria-hidden="true">⏱️</div>
+                        <div class="detail-icon" aria-hidden="true"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><path d="M12 6v6l4 2"/></svg></div>
                         <div class="detail-content">
                             <div class="detail-label">Duration</div>
                             <div class="detail-text" id="modalDuration"></div>
@@ -68,7 +93,7 @@
                     </div>
 
                     <div class="detail-item">
-                        <div class="detail-icon emoji" aria-hidden="true">📝</div>
+                        <div class="detail-icon" aria-hidden="true"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><path d="M14 2v6h6M16 13H8M16 17H8M10 9H8"/></svg></div>
                         <div class="detail-content">
                             <div class="detail-label">Description</div>
                             <div class="detail-text" id="modalDescription"></div>
@@ -79,6 +104,23 @@
                 <div class="attendees-section">
                     <div class="attendees-title" id="attendeesTitle">Attendees</div>
                     <div class="attendee-avatars" id="attendeeAvatars"></div>
+                    <button type="button" class="share-btn" id="share-btn">
+                        <svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="18" cy="5" r="3"/><circle cx="6" cy="12" r="3"/><circle cx="18" cy="19" r="3"/><path d="M8.59 13.51l6.83 3.98M15.41 6.51l-6.82 3.98"/></svg>
+                        <span id="share-label">Share meet</span>
+                    </button>
+                </div>
+
+                <!-- Comments (comments.js) -->
+                <div class="comments-section">
+                    <div class="attendees-title" id="comments-title">Comments</div>
+                    <div class="comment-list" id="comment-list" aria-live="polite"></div>
+                    <form class="comment-form" id="comment-form" hidden>
+                        <textarea id="comment-input" rows="1" maxlength="500" placeholder="Write a comment…" aria-label="Write a comment"></textarea>
+                        <button type="submit" class="comment-send" aria-label="Post comment" title="Post comment">
+                            <svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M22 2L11 13M22 2l-7 20-4-9-9-4z"/></svg>
+                        </button>
+                    </form>
+                    <p class="comment-login" id="comment-login" hidden><a href="login.html" class="inline-link">Log in</a> to write a comment.</p>
                 </div>
             </div>
 
@@ -119,7 +161,7 @@
                     <label class="photo-picker">
                         <input type="file" accept="image/*" id="photo-input" class="photo-input">
                         <img class="photo-preview" id="photo-preview" alt="Chosen photo" hidden>
-                        <span class="photo-picker-text" id="photo-picker-text"><span class="emoji" aria-hidden="true">📷</span> Add a photo</span>
+                        <span class="photo-picker-text" id="photo-picker-text">Add a photo</span>
                     </label>
                     <button type="button" class="link-btn" id="photo-remove" hidden>Remove photo</button>
                 </div>
@@ -203,7 +245,7 @@
                 <div class="weather-body" id="weather-body" aria-live="polite"></div>
 
                 <div class="weather-change">
-                    <button type="button" class="weather-locate" id="weather-locate"><span class="emoji" aria-hidden="true">📍</span> Use my location</button>
+                    <button type="button" class="weather-locate" id="weather-locate"><svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="7"/><circle cx="12" cy="12" r="2"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3"/></svg> Use my location</button>
                     <div class="field place-field">
                         <label class="field-label" for="weather-search">Or search for a city</label>
                         <input id="weather-search" name="weather-search" maxlength="100" placeholder="e.g. Bandung">

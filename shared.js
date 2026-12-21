@@ -180,6 +180,24 @@ export function avatarElement(profile, className) {
     return el("span", className, initials(name));
 }
 
+// One meet as a row (profile and My meets pages); upcoming meets link to their popup on the home page.
+// badge: the label on the right (the type, or "Ended" once it's over, unless given)
+export function meetRow(meet, badge = null) {
+    const ended = hasEnded(meet);
+    const row = el(ended ? "div" : "a", "meet-row" + (ended ? " is-ended" : ""));
+    if (!ended) row.href = "index.html#meet=" + encodeURIComponent(meet.id);
+
+    const info = el("span", "meet-row-info");
+    info.append(
+        el("span", "meet-row-title", meet.title),
+        el("span", "meet-row-meta", formatWhen(meet.startsAt)),
+        el("span", "meet-row-meta", meet.location)
+    );
+
+    row.append(meetPicture(meet, "meet-row-picture"), info, el("span", "meet-row-badge", badge || (ended ? "Ended" : meet.type)));
+    return row;
+}
+
 // Grey placeholder rows (a circle and two lines) shown while a list loads
 export function skeletonRows(count, circleSize = 36) {
     const rows = [];

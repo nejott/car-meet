@@ -20,11 +20,15 @@
 
     function apply(theme) {
         root.setAttribute("data-theme", theme);
-        // Buttons say what clicking them does
+        // Round buttons say what clicking them does; the "Dark mode" switch in the menu says if it's on
         var label = theme === "dark" ? "Switch to light mode" : "Switch to dark mode";
-        document.querySelectorAll(".theme-toggle").forEach(function (button) {
-            button.setAttribute("aria-label", label);
-            button.title = label;
+        document.querySelectorAll("[data-theme-toggle]").forEach(function (button) {
+            if (button.getAttribute("role") === "switch") {
+                button.setAttribute("aria-checked", String(theme === "dark"));
+            } else {
+                button.setAttribute("aria-label", label);
+                button.title = label;
+            }
         });
     }
 
@@ -39,9 +43,9 @@
         if (query.addEventListener) query.addEventListener("change", onChange);
     }
 
-    // Any .theme-toggle button switches, including ones added later (the nav bar is built by auth.js)
+    // Anything marked data-theme-toggle switches, including ones added later (the nav bar is built by auth.js)
     document.addEventListener("click", function (e) {
-        var button = e.target.closest && e.target.closest(".theme-toggle");
+        var button = e.target.closest && e.target.closest("[data-theme-toggle]");
         if (!button) return;
         var next = root.getAttribute("data-theme") === "dark" ? "light" : "dark";
         try {

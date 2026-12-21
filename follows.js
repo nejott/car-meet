@@ -19,12 +19,14 @@ import {
 } from "https://www.gstatic.com/firebasejs/13.5.1/firebase-firestore.js";
 import { db } from "./firebase-init.js";
 import { el } from "./shared.js";
+import { notify, unnotify } from "./notifications.js";
 
 export async function follow(myUid, otherUid) {
     const batch = writeBatch(db);
     batch.set(doc(db, "users", myUid, "following", otherUid), { followedAt: serverTimestamp() });
     batch.set(doc(db, "users", otherUid, "followers", myUid), { followedAt: serverTimestamp() });
     await batch.commit();
+    notify(otherUid, "follow_" + myUid, { type: "follow" }); // "... started following you"
 }
 
 export async function unfollow(myUid, otherUid) {
@@ -32,6 +34,7 @@ export async function unfollow(myUid, otherUid) {
     batch.delete(doc(db, "users", myUid, "following", otherUid));
     batch.delete(doc(db, "users", otherUid, "followers", myUid));
     await batch.commit();
+    unnotify(otherUid, "follow_" + myUid);
 }
 
 export async function isFollowing(myUid, otherUid) {

@@ -34,14 +34,14 @@
 
 /* Light mode: the same names with light values (theme.js sets data-theme on <html>) */
 :root[data-theme="light"] {
-    --main: #F4F7FB;
-    --main-rgb: 244, 247, 251;
-    --main-deep: #E6ECF4;
-    --main-glow: #FFFFFF;
-    --surface: #FFFFFF;
-    --surface-rgb: 255, 255, 255;
-    --surface-2: #EEF3F9;
-    --surface-2-rgb: 238, 243, 249;
+    --main: #ECEFF3;            /* soft off-white, not pure white */
+    --main-rgb: 236, 239, 243;
+    --main-deep: #E1E6EC;
+    --main-glow: #F4F5F7;
+    --surface: #F7F8FA;
+    --surface-rgb: 247, 248, 250;
+    --surface-2: #EBEEF2;
+    --surface-2-rgb: 235, 238, 242;
 
     --secondary: #0A1428;
     --secondary-rgb: 10, 20, 40;
