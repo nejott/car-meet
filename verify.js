@@ -45,7 +45,7 @@ let parts = null;
 let finish = null; // resolves the open ensureVerified()
 
 function sendErrorText(error) {
-    if (error && error.code === "auth/too-many-requests") return t("We just sent one. Wait a minute before sending another.");
+    if (error && error.code === "auth/too-many-requests") return t("An e-mail was already sent. Check your inbox and spam folder, or wait a few minutes before sending another.");
     if (error && error.code === "auth/network-request-failed") return t("No connection. Check your internet and try again.");
     return t("Couldn't send the e-mail. Please try again.");
 }

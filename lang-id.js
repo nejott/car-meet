@@ -185,7 +185,7 @@ export const ID = {
     "Checking…": "Mengecek…",
     "Not confirmed yet. Open the e-mail and click the link first (check your spam folder too).": "Belum terkonfirmasi. Buka e-mailnya dan klik link-nya dulu (cek juga folder spam).",
     "Sent! Check your inbox and your spam folder.": "Terkirim! Cek kotak masuk dan folder spam.",
-    "We just sent one. Wait a minute before sending another.": "Baru saja dikirim. Tunggu sebentar sebelum mengirim lagi.",
+    "An e-mail was already sent. Check your inbox and spam folder, or wait a few minutes before sending another.": "E-mail sudah dikirim. Cek kotak masuk dan folder spam, atau tunggu beberapa menit sebelum mengirim lagi.",
     "Couldn't send the e-mail. Please try again.": "E-mail tidak bisa dikirim. Coba lagi.",
     "Your e-mail isn't confirmed yet.": "E-mailmu belum dikonfirmasi.",
     "Confirm it to create meets and write comments.": "Konfirmasi dulu untuk membuat kopdar dan menulis komentar.",
