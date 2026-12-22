@@ -197,11 +197,26 @@
                     </select>
                 </label>
 
-                <!-- Suggestions appear under the input while typing (places.js) -->
+                <!-- Suggestions appear under the input while typing; or the host taps a spot on the map (places.js) -->
                 <div class="field place-field">
                     <label class="field-label" for="location-input">Location</label>
-                    <input id="location-input" name="location" maxlength="100" placeholder="Start typing a place, e.g. Monas Park" required>
-                    <span class="field-hint" id="location-hint"></span>
+                    <div class="place-input-wrap">
+                        <input id="location-input" name="location" maxlength="100" placeholder="Start typing a place, e.g. Monas Park" required>
+                    </div>
+                    <div class="location-tools">
+                        <span class="field-hint" id="location-hint"></span>
+                        <button type="button" class="map-pick-btn" id="map-pick-btn" aria-expanded="false" aria-controls="pick-map-box">
+                            <svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M1 6v16l7-4 8 4 7-4V2l-7 4-8-4-7 4z"/><path d="M8 2v16M16 6v16"/></svg>
+                            <span id="map-pick-label">Pick on map</span>
+                        </button>
+                    </div>
+                    <div class="pick-map-box" id="pick-map-box" hidden>
+                        <div class="meet-map pick-map" id="pick-map" aria-label="Map: tap to pin the meet's location"></div>
+                        <div class="pick-map-footer">
+                            <span class="field-hint" id="pick-map-hint">Tap the map to drop the pin. Tap again to move it.</span>
+                            <button type="button" class="link-btn" id="pin-remove" hidden>Remove pin</button>
+                        </div>
+                    </div>
                 </div>
 
                 <label class="field">

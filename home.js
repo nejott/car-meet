@@ -38,7 +38,7 @@ import {
     profileUrl
 } from "./shared.js";
 import { getProfile } from "./profiles.js";
-import { attachPlaceSearch, showMap, mapsLink } from "./places.js";
+import { attachPlaceSearch, showMap, mapsLink, pickerMap, placeAt } from "./places.js";
 import { icon } from "./icons.js";
 import { setupComments, commentsRef } from "./comments.js";
 import { notify, unnotify, notificationData } from "./notifications.js";
@@ -57,7 +57,8 @@ let pendingPhoto = null;     // photo in the create/edit form
 let photoChanged = false;    // the photo was added, changed or removed in the form
 let photoBusy = false;       // a photo is being shrunk
 let editingMeet = null;      // the meet being edited, or null when creating a new one
-let pickedPlace = null;      // { label, lat, lng } of the suggestion picked in the form, or null if typed by hand
+let pickedPlace = null;      // { label, lat, lng, fromMap } of the place pinned in the form (a suggestion
+                             // or a spot tapped on the map), or null if typed by hand
 let mapShownFor = null;      // "meetId lat lng" the popup map is showing, so it isn't redrawn on every update
 const profiles = {};         // uid -> public profile (or null), for attendee pictures
 const loadingProfiles = new Set();
@@ -333,13 +334,15 @@ function meetCard(meet) {
     card.type = "button";
     card.dataset.id = meet.id;
 
-    const media = el("span", "event-media");
-    media.append(meetPicture(meet, "event-picture"), el("span", "event-type", meet.type));
+    // The photo with the type on it; without a photo, the type sits above the title instead
+    const media = meet.photo ? el("span", "event-media") : null;
+    if (media) media.append(meetPicture(meet, "event-picture"), el("span", "event-type", meet.type));
 
     const date = dateParts(meet.startsAt);
     const calendar = el("span", "event-date");
     calendar.append(el("span", "event-month", date.month), el("span", "event-day", date.day));
     const info = el("span", "event-info");
+    if (!media) info.append(el("span", "event-type-inline", meet.type));
     info.append(
         el("span", "event-title", meet.title),
         el("span", "event-when", date.when),
@@ -359,7 +362,9 @@ function meetCard(meet) {
     const footer = el("span", "event-footer");
     footer.append(host, stats);
 
-    card.append(media, body, footer);
+    if (media) card.append(media);
+    else card.classList.add("no-photo");
+    card.append(body, footer);
     card.addEventListener("click", () => openMeet(meet.id));
     return card;
 }
@@ -425,7 +430,7 @@ function renderDialog() {
     const meet = meets.find(m => m.id === openMeetId);
     if (!meet) return;
 
-    document.getElementById("modalPicture").replaceChildren(meetPicture(meet, "modal-picture-img"));
+    document.getElementById("modalPicture").replaceChildren(...(meet.photo ? [meetPicture(meet, "modal-picture-img")] : []));
     document.getElementById("modalTitle").textContent = meet.title;
     document.getElementById("modalType").textContent = meet.type;
     const hostLink = el("a", "modal-host-link", meet.creatorName);
@@ -738,11 +743,111 @@ function setPhoto(dataUrl) {
 function setPlace(place) {
     pickedPlace = place;
     locationHint.classList.toggle("is-pinned", Boolean(place));
-    if (place) locationHint.replaceChildren(icon("pin", 14), " Pinned: the meet will show a map.");
-    else locationHint.textContent = "Pick one of the suggestions to show the place on a map.";
+    if (place && place.fromMap) locationHint.replaceChildren(icon("pin", 14), " Pinned on the map. You can change the name above.");
+    else if (place) locationHint.replaceChildren(icon("pin", 14), " Pinned: the meet will show a map.");
+    else locationHint.textContent = "Pick a suggestion, or a spot on the map, to show the place on a map.";
+    pinRemoveButton.hidden = !place;
+    if (mapOpen) {
+        if (place) picker.setPin(place.lat, place.lng, { pan: !place.fromMap }).catch(error => console.error(error));
+        else picker.clearPin();
+    }
 }
 
-const placeSearch = attachPlaceSearch(locationInput, setPlace);
+// Typing by hand drops a pin that came from the suggestions (it may be a different place now),
+// but keeps one dropped on the map: the host is only giving the spot a name.
+const placeSearch = attachPlaceSearch(locationInput, place => {
+    if (!place && pickedPlace && pickedPlace.fromMap) return;
+    setPlace(place);
+});
+
+// ---------- Pick the location on a map ----------
+
+const mapPickButton = document.getElementById("map-pick-btn");
+const pickMapBox = document.getElementById("pick-map-box");
+const pickMapHint = document.getElementById("pick-map-hint");
+const pinRemoveButton = document.getElementById("pin-remove");
+const picker = pickerMap(document.getElementById("pick-map"), pinSpot);
+let mapOpen = false;
+let spotRun = 0; // counts taps on the map, so only the newest one is used
+
+function mapHint(text, isError = false) {
+    pickMapHint.textContent = text;
+    pickMapHint.classList.toggle("error", isError);
+}
+
+// Where the map starts: the visitor's weather place if they set one, else Jakarta
+function defaultCenter() {
+    try {
+        const saved = JSON.parse(localStorage.getItem("ngebut-weather-place"));
+        if (saved && typeof saved.lat === "number" && typeof saved.lng === "number") return [saved.lat, saved.lng];
+    } catch {
+        // nothing saved
+    }
+    return [-6.2, 106.85];
+}
+
+async function setMapOpen(open) {
+    mapOpen = open;
+    spotRun++;
+    pickMapBox.hidden = !open;
+    mapPickButton.setAttribute("aria-expanded", String(open));
+    document.getElementById("map-pick-label").textContent = open ? "Hide map" : "Pick on map";
+    if (!open) return;
+    mapHint(pickedPlace ? "Tap the map to move the pin." : "Tap the map to drop the pin. Tap again to move it.");
+    try {
+        if (pickedPlace) {
+            await picker.show(pickedPlace.lat, pickedPlace.lng, 16);
+            await picker.setPin(pickedPlace.lat, pickedPlace.lng);
+        } else {
+            const [lat, lng] = defaultCenter();
+            await picker.show(lat, lng, 12);
+            await picker.clearPin();
+        }
+        pickMapBox.scrollIntoView({ block: "nearest" });
+    } catch (error) {
+        console.error(error);
+        mapHint("Couldn't load the map. Check your connection and try again.", true);
+    }
+}
+
+mapPickButton.addEventListener("click", () => setMapOpen(!mapOpen));
+
+// A tap on the map: pin the meet there, named after what's at that spot
+async function pinSpot(lat, lng) {
+    const run = ++spotRun;
+    picker.setPin(lat, lng);
+    mapHint("Finding the place name…");
+    let found = null;
+    try {
+        found = await placeAt(lat, lng);
+    } catch (error) {
+        console.error(error); // still pinned, just without a name from the map
+    }
+    if (run !== spotRun) return; // tapped again, or the map was closed
+
+    if (found && found.inIndonesia === false) {
+        mapHint("Meets have to be in Indonesia. Pick a spot in Indonesia.", true);
+        if (pickedPlace) picker.setPin(pickedPlace.lat, pickedPlace.lng);
+        else picker.clearPin();
+        return;
+    }
+
+    // Use the spot's name, unless the host already typed a name of their own
+    const typed = locationInput.value.trim();
+    const ownName = typed && (!pickedPlace || typed !== pickedPlace.label);
+    if (!ownName) {
+        const name = (found && found.label) || `Pinned spot (${lat.toFixed(5)}, ${lng.toFixed(5)})`;
+        locationInput.value = name.slice(0, 100);
+    }
+    setPlace({ label: locationInput.value.trim(), lat, lng, fromMap: true });
+    mapHint("Pinned. Tap the map again to move it.");
+}
+
+pinRemoveButton.addEventListener("click", () => {
+    spotRun++;
+    setPlace(null);
+    mapHint("Tap the map to drop the pin.");
+});
 
 // meet: the meet to edit, or nothing to create a new one
 function openMeetForm(meet = null) {
@@ -752,6 +857,7 @@ function openMeetForm(meet = null) {
     }
     editingMeet = meet;
     createForm.reset();
+    setMapOpen(false);
     createMessage.textContent = "";
     createMessage.classList.remove("error");
     photoChanged = false;
@@ -835,6 +941,7 @@ createDialog.addEventListener("click", e => {
 createDialog.addEventListener("close", () => {
     editingMeet = null;
     placeSearch.close();
+    setMapOpen(false);
 });
 
 createForm.addEventListener("submit", async e => {

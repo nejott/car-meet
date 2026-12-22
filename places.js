@@ -1,4 +1,4 @@
-// Places: location suggestions while typing, and a small map of a meet.
+// Places: location suggestions while typing, a small map of a meet, and a map to pick a spot on.
 //
 // Suggestions come from Photon (https://photon.komoot.io), a free search over OpenStreetMap
 // that needs no key. The map uses Leaflet with OpenStreetMap tiles, loaded only when needed.
@@ -63,6 +63,19 @@ export async function placeName(lat, lng) {
     const parts = [props.district || props.locality, props.city || props.county, props.state];
     const unique = parts.filter((part, i) => part && parts.indexOf(part) === i);
     return unique.slice(0, 2).join(", ");
+}
+
+// The place at a spot picked on the map: { label, inIndonesia }, label like "Monas, Jakarta Pusat, Jakarta"
+// (empty when the spot has no name)
+export async function placeAt(lat, lng) {
+    const url = `${SEARCH_URL.replace("/api/", "/reverse")}?lat=${lat.toFixed(6)}&lon=${lng.toFixed(6)}&limit=1`;
+    const response = await fetch(url);
+    if (!response.ok) throw new Error("place lookup failed: " + response.status);
+    const data = await response.json();
+    const feature = data.features && data.features[0];
+    if (!feature) return { label: "", inIndonesia: null }; // the sea, or nothing mapped nearby
+    const props = feature.properties || {};
+    return { label: placeLabel(props), inIndonesia: props.countrycode === COUNTRY_CODE };
 }
 
 // Turn a text input into a search box with suggestions.
@@ -212,6 +225,67 @@ function loadLeaflet() {
     return leafletReady;
 }
 
+function addTiles(L, map) {
+    L.tileLayer("https://tile.openstreetmap.org/{z}/{x}/{y}.png", {
+        maxZoom: 19,
+        attribution: '© <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap</a>'
+    }).addTo(map);
+}
+
+function pinMarker(L, lat, lng) {
+    return L.circleMarker([lat, lng], {
+        radius: 9,
+        color: "#fff",
+        weight: 2,
+        fillColor: "#00C8FF", // --accent in home-page.css
+        fillOpacity: 1
+    });
+}
+
+// A map to pick a spot on (the create / edit form). Tapping it calls onSpot(lat, lng);
+// the page then moves the pin with setPin once it has checked the spot.
+export function pickerMap(container, onSpot) {
+    let ready = null;
+    let marker = null;
+
+    function load() {
+        if (!ready) {
+            ready = loadLeaflet().then(L => {
+                const map = L.map(container, {
+                    scrollWheelZoom: false, // the form scrolls; zoom with the buttons or two fingers
+                    tap: false
+                });
+                addTiles(L, map);
+                map.on("click", e => onSpot(e.latlng.lat, e.latlng.lng));
+                return { L, map };
+            }).catch(error => {
+                ready = null; // try again next time
+                throw error;
+            });
+        }
+        return ready;
+    }
+
+    return {
+        // Show the map (it must be visible) around a spot
+        async show(lat, lng, zoom) {
+            const { map } = await load();
+            map.invalidateSize();
+            map.setView([lat, lng], zoom);
+        },
+        async setPin(lat, lng, { pan = false } = {}) {
+            const { L, map } = await load();
+            if (!marker) marker = pinMarker(L, lat, lng).addTo(map);
+            else marker.setLatLng([lat, lng]).addTo(map);
+            if (pan) map.setView([lat, lng], Math.max(map.getZoom(), 15));
+        },
+        async clearPin() {
+            if (!ready || !marker) return;
+            marker.remove();
+        }
+    };
+}
+
 // Show a pin at lat/lng inside container. Reuses one map per container.
 const maps = new WeakMap();
 
@@ -224,17 +298,8 @@ export async function showMap(container, lat, lng) {
             dragging: !L.Browser.mobile,
             tap: false
         });
-        L.tileLayer("https://tile.openstreetmap.org/{z}/{x}/{y}.png", {
-            maxZoom: 19,
-            attribution: '© <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap</a>'
-        }).addTo(map);
-        const marker = L.circleMarker([lat, lng], {
-            radius: 9,
-            color: "#fff",
-            weight: 2,
-            fillColor: "#00C8FF", // --accent in home-page.css
-            fillOpacity: 1
-        }).addTo(map);
+        addTiles(L, map);
+        const marker = pinMarker(L, lat, lng).addTo(map);
         entry = { map, marker };
         maps.set(container, entry);
     }
