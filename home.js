@@ -960,7 +960,7 @@ createForm.addEventListener("submit", async e => {
     const timeUnchanged = Boolean(meet) && f.startsAt.value === toLocalInputValue(meet.startsAt);
 
     if (!title || !location) return showCreateError("Fill in the name and the location.");
-    if (!(type in MEET_TYPES)) return showCreateError("Pick a type of meet.");
+    if (!MEET_TYPES.includes(type)) return showCreateError("Pick a type of meet.");
     if (isNaN(startsAt.getTime())) return showCreateError("Pick a date and time.");
     if (!timeUnchanged && startsAt <= new Date()) return showCreateError("The date and time must be in the future.");
     if (startsAt > new Date(Date.now() + 365 * 24 * 3600 * 1000)) return showCreateError("Meets can be at most a year ahead.");

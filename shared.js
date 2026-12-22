@@ -1,17 +1,8 @@
 // Helpers shared by the page scripts (home.js, profile.js, edit-profile.js, ...).
 
-// Meet types and their fallback icons. The same list is in firestore.rules and in the
-// Type options in index.html: change all three together.
-export const MEET_TYPES = {
-    "JDM": "🏎️",
-    "Euro": "🚗",
-    "Muscle": "💨",
-    "Exotic": "✨",
-    "Classic": "🚙",
-    "Off-road": "🛻",
-    "Bikes": "🏍️",
-    "All Cars": "🏁"
-};
+// Meet types. The same list is in firestore.rules, in the Type options and in the
+// filter chips in index.html: change them all together.
+export const MEET_TYPES = ["All Cars", "Bikes", "JDM", "Euro", "Muscle", "Exotic", "Classic", "Off-road"];
 
 export const MAX_DURATION_HOURS = 12;
 // Meets don't ask for a duration any more; new ones are saved with this, so they stay
@@ -88,22 +79,14 @@ export function hasEnded(meet) {
     return meet.startsAt.getTime() + meet.durationHours * 3600 * 1000 <= Date.now();
 }
 
-// The meet's photo, or a banner for its type when there is no photo
+// The meet's photo (only call this for meets that have one: without a photo, nothing is shown)
 export function meetPicture(meet, className) {
-    if (meet.photo) {
-        const img = el("img", className + " meet-photo");
-        img.src = meet.photo;
-        img.alt = "";
-        img.loading = "lazy";
-        img.decoding = "async";
-        return img;
-    }
-    const banner = el("span", className + " meet-banner");
-    banner.dataset.type = meet.type;
-    const icon = el("span", "meet-banner-icon", MEET_TYPES[meet.type] || "🏁");
-    icon.setAttribute("aria-hidden", "true");
-    banner.append(icon);
-    return banner;
+    const img = el("img", className + " meet-photo");
+    img.src = meet.photo;
+    img.alt = "";
+    img.loading = "lazy";
+    img.decoding = "async";
+    return img;
 }
 
 async function loadImage(file) {
@@ -193,7 +176,9 @@ export function meetRow(meet, badge = null) {
         el("span", "meet-row-meta", meet.location)
     );
 
-    row.append(meetPicture(meet, "meet-row-picture"), info, el("span", "meet-row-badge", badge || (ended ? "Ended" : meet.type)));
+    if (meet.photo) row.append(meetPicture(meet, "meet-row-picture"));
+    else row.classList.add("no-photo");
+    row.append(info, el("span", "meet-row-badge", badge || (ended ? "Ended" : meet.type)));
     return row;
 }
 

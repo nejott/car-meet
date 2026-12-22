@@ -29,7 +29,6 @@
     --danger-bg: rgba(60, 10, 20, 0.35);
     --backdrop: rgba(0, 0, 0, 0.8);   /* dims the page behind popups */
     --map-filter: invert(1) hue-rotate(180deg) brightness(0.95) contrast(0.9); /* darkens map tiles */
-    --emoji-filter: brightness(0) invert(1); /* emojis as white silhouettes */
     --glow-strength: 0.16;      /* page background glows */
     --streak-strength: 0.07;    /* page background diagonal lines */
     color-scheme: dark;
@@ -64,7 +63,6 @@
     --danger-bg: rgba(217, 58, 74, 0.08);
     --backdrop: rgba(10, 20, 40, 0.45);
     --map-filter: none;
-    --emoji-filter: brightness(0) opacity(0.8); /* dark silhouettes */
     --glow-strength: 0.14;
     --streak-strength: 0.06;
     color-scheme: light;
@@ -1279,39 +1277,11 @@ a.notif-row:hover {
     padding-top: 18px;
 }
 
-/* ===== MEET PICTURES: the host's photo, or a banner for the type ===== */
+/* ===== MEET PICTURES: the host's photo (meets without one show none) ===== */
 .meet-photo {
     display: block;
     width: 100%;
     object-fit: cover;
-}
-
-.meet-banner {
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    width: 100%;
-    background:
-        repeating-linear-gradient(135deg, rgba(255, 255, 255, 0.03) 0 12px, transparent 12px 24px),
-        linear-gradient(135deg, #0B3550 0%, #101E38 60%, #0A1428 100%);
-}
-
-.meet-banner-icon {
-    font-size: 56px;
-    line-height: 1;
-}
-
-.meet-banner[data-type="Bikes"],
-.meet-banner[data-type="Off-road"] {
-    background:
-        repeating-linear-gradient(135deg, rgba(255, 255, 255, 0.03) 0 12px, transparent 12px 24px),
-        linear-gradient(135deg, #0D3A3A 0%, #101E38 60%, #0A1428 100%);
-}
-.meet-banner[data-type="Euro"],
-.meet-banner[data-type="Exotic"] {
-    background:
-        repeating-linear-gradient(135deg, rgba(255, 255, 255, 0.03) 0 12px, transparent 12px 24px),
-        linear-gradient(135deg, #1A2B5C 0%, #101E38 60%, #162A4D 100%);
 }
 
 .event-picture {
@@ -1326,10 +1296,6 @@ a.notif-row:hover {
 .modal-picture-img {
     aspect-ratio: 16 / 9;
     max-height: 280px;
-}
-
-.modal-picture-img.meet-banner .meet-banner-icon {
-    font-size: 64px;
 }
 
 .event-title {
@@ -1441,17 +1407,6 @@ a.notif-row:hover {
     font-weight: 700;
     color: var(--success);
     white-space: nowrap;
-}
-
-/* ===== EMOJIS AS SILHOUETTES: white in dark mode, dark in light mode ===== */
-.emoji {
-    display: inline-block;
-    filter: var(--emoji-filter);
-}
-
-/* The type banners are always dark, so their icon is always white */
-.meet-banner-icon {
-    filter: brightness(0) invert(1) drop-shadow(0 6px 16px rgba(0, 0, 0, 0.5));
 }
 
 /* ===== SKELETON LOADERS: grey shapes that shimmer while things load ===== */
@@ -2871,6 +2826,10 @@ a.meet-row:focus-visible {
     border-color: rgba(var(--accent-rgb), 0.5);
 }
 
+.meet-row.no-photo {
+    padding: 14px 12px 14px 16px;
+}
+
 .meet-row.is-ended {
     opacity: 0.55;
 }
@@ -2881,10 +2840,6 @@ a.meet-row:focus-visible {
     border-radius: 8px;
     flex-shrink: 0;
     overflow: hidden;
-}
-
-.meet-row-picture .meet-banner-icon {
-    font-size: 28px;
 }
 
 .meet-row-info {

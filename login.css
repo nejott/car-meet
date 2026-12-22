@@ -28,7 +28,6 @@
     --danger-bg: rgba(60, 10, 20, 0.35);
     --backdrop: rgba(0, 0, 0, 0.8);   /* dims the page behind popups */
     --map-filter: invert(1) hue-rotate(180deg) brightness(0.95) contrast(0.9); /* darkens map tiles */
-    --emoji-filter: brightness(0) invert(1); /* emojis as white silhouettes */
     color-scheme: dark;
 }
 
@@ -60,7 +59,6 @@
     --danger-bg: rgba(217, 58, 74, 0.08);
     --backdrop: rgba(10, 20, 40, 0.45);
     --map-filter: none;
-    --emoji-filter: brightness(0) opacity(0.8); /* dark silhouettes */
     color-scheme: light;
 }
 
