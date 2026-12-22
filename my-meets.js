@@ -12,6 +12,7 @@ import {
 } from "https://www.gstatic.com/firebasejs/13.5.1/firebase-firestore.js";
 import { auth, db } from "./firebase-init.js";
 import { el, meetFromDoc, hasEnded, meetRow } from "./shared.js";
+import { t } from "./i18n.js";
 
 // Meets you joined are looked up among those from the last 60 days (each one is checked),
 // so very old ones you went to aren't listed. Meets you hosted are always listed.
@@ -61,22 +62,22 @@ function render() {
     if (!mine) return; // the placeholders from my-meets.html are still showing
 
     if (mine === "error") {
-        list.replaceChildren(el("p", "grid-status", "Couldn't load your meets right now. Try refreshing the page."));
+        list.replaceChildren(el("p", "grid-status", t("Couldn't load your meets right now. Try refreshing the page.")));
         return;
     }
 
     const items = mine[tab];
     if (items.length === 0) {
         const empty = el("p", "grid-status");
-        if (tab === "upcoming") empty.append("You're not hosting or going to any meets. ", homeLink("Find one or create your own"), ".");
-        else empty.append("No past meets yet.");
+        if (tab === "upcoming") empty.append(t("You're not hosting or going to any meets. "), homeLink(t("Find one or create your own")), ".");
+        else empty.append(t("No past meets yet."));
         list.replaceChildren(empty);
         return;
     }
 
     list.replaceChildren(...items.map(({ meet, hosting }) => {
         const ended = hasEnded(meet);
-        const row = meetRow(meet, hosting ? (ended ? "Hosted" : "Hosting") : (ended ? "Went" : "Going"));
+        const row = meetRow(meet, hosting ? (ended ? t("Hosted") : t("Hosting")) : (ended ? t("Went") : t("Going")));
         if (hosting) row.querySelector(".meet-row-badge").classList.add("is-hosting");
         return row;
     }));

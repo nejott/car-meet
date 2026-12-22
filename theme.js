@@ -46,6 +46,20 @@
 
     apply(current());
 
+    // Bahasa Indonesia: the page stays hidden until i18n.js has translated it, so the English
+    // doesn't flash first (shown anyway after a moment, in case the scripts fail to load).
+    // The same choice is made in i18n.js.
+    var lang = read("ngebut-lang");
+    if (lang !== "en" && lang !== "id") {
+        var browser = (navigator.languages && navigator.languages[0]) || navigator.language || "en";
+        lang = /^(id|in)\b/i.test(browser) ? "id" : "en";
+    }
+    root.lang = lang;
+    if (lang === "id") {
+        root.classList.add("lang-pending");
+        setTimeout(function () { root.classList.remove("lang-pending"); }, 2500);
+    }
+
     // Called by auth.js whenever someone signs in or out
     function setSignedIn(signedIn) {
         write(SIGNED_IN_KEY, signedIn ? "1" : null);

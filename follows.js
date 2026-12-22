@@ -20,6 +20,7 @@ import {
 import { db } from "./firebase-init.js";
 import { el } from "./shared.js";
 import { notify, unnotify } from "./notifications.js";
+import { t } from "./i18n.js";
 
 export async function follow(myUid, otherUid) {
     const batch = writeBatch(db);
@@ -75,10 +76,10 @@ export function followButton(myUid, otherUid, following, onChange = () => {}) {
     button.type = "button";
 
     const show = () => {
-        button.textContent = following ? "Following" : "Follow";
+        button.textContent = following ? t("Following") : t("Follow");
         button.classList.toggle("is-following", following);
         button.setAttribute("aria-pressed", String(following));
-        button.title = following ? "Tap to unfollow" : "";
+        button.title = following ? t("Tap to unfollow") : "";
     };
     show();
 
@@ -95,7 +96,7 @@ export function followButton(myUid, otherUid, following, onChange = () => {}) {
             onChange(following);
         } catch (error) {
             console.error(error);
-            button.textContent = "Try again";
+            button.textContent = t("Try again");
         } finally {
             button.disabled = false;
         }

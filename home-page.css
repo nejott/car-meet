@@ -1739,6 +1739,12 @@ a.notif-row:hover {
     color: var(--secondary);
 }
 
+/* Keep the host's line breaks in the description */
+#modalDescription {
+    white-space: pre-line;
+    overflow-wrap: anywhere;
+}
+
 .attendees-section {
     margin-bottom: 20px;
     padding-top: 15px;
@@ -2774,6 +2780,9 @@ a.notif-row:hover {
 
 .secondary-btn {
     padding: 10px 20px;
+    background: transparent;
+    font-family: inherit;
+    cursor: pointer;
     border: 1px solid var(--accent);
     border-radius: 8px;
     color: var(--accent);
@@ -3313,4 +3322,354 @@ img.attendee-avatar {
     .detail-text {
         font-size: 14px;
     }
+}
+
+/* ===== DISTANCE, FRIENDS GOING ===== */
+.near-hint {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    gap: 4px 10px;
+    margin: -4px 0 4px;
+    font-size: 13px;
+    color: rgba(var(--secondary-rgb), 0.6);
+}
+
+.near-hint .error {
+    color: var(--danger);
+}
+
+.near-hint .link-btn {
+    color: var(--accent);
+}
+
+.event-distance {
+    font-size: 12px;
+    font-weight: 600;
+    color: rgba(var(--secondary-rgb), 0.75);
+}
+
+.event-friends {
+    display: flex;
+    align-items: center;
+    gap: 7px;
+    margin: -4px 16px 12px;
+    font-size: 13px;
+    font-weight: 600;
+    color: var(--success);
+    min-width: 0;
+}
+
+.event-friends[hidden] {
+    display: none;
+}
+
+.event-friends svg {
+    flex-shrink: 0;
+}
+
+.event-friends-text {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.friends-going {
+    display: flex;
+    align-items: center;
+    gap: 4px;
+    margin: -4px 0 12px;
+    font-size: 14px;
+    font-weight: 600;
+    color: var(--success);
+}
+
+.friends-going[hidden] {
+    display: none;
+}
+
+.attendee-avatar.is-friend {
+    border-color: var(--success);
+}
+
+/* ===== SHARE / CALENDAR / REPORT row in the meet popup ===== */
+.meet-actions {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 10px;
+    margin-top: 16px;
+}
+
+.meet-actions .share-btn {
+    margin-top: 0;
+}
+
+.report-link {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    margin-left: auto;
+    padding: 6px 4px;
+    border: none;
+    background: none;
+    color: rgba(var(--secondary-rgb), 0.5);
+    font: inherit;
+    font-size: 13px;
+    cursor: pointer;
+}
+
+.report-link[hidden] {
+    display: none;
+}
+
+.report-link:hover {
+    color: var(--danger);
+}
+
+.calendar-options {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+    margin-top: 10px;
+}
+
+.calendar-options[hidden] {
+    display: none;
+}
+
+.calendar-option {
+    padding: 8px 14px;
+    border: 1px solid rgba(var(--accent-rgb), 0.3);
+    border-radius: 8px;
+    background: rgba(var(--secondary-rgb), 0.04);
+    color: var(--secondary);
+    font: inherit;
+    font-size: 13px;
+    font-weight: 600;
+    text-decoration: none;
+    cursor: pointer;
+}
+
+.calendar-option:hover {
+    border-color: var(--accent);
+    color: var(--accent);
+}
+
+.report-link:focus-visible,
+.calendar-option:focus-visible,
+.report-btn:focus-visible {
+    outline: 2px solid var(--secondary);
+    outline-offset: 2px;
+}
+
+/* Flag on someone else's comment */
+.report-btn {
+    flex-shrink: 0;
+    display: flex;
+    align-items: center;
+    padding: 5px 7px;
+    border: none;
+    border-radius: 6px;
+    background: none;
+    color: rgba(var(--secondary-rgb), 0.35);
+    cursor: pointer;
+}
+
+.report-btn:hover {
+    color: var(--danger);
+}
+
+/* ===== SMALL POPUPS: confirm e-mail (verify.js), report (report.js) ===== */
+.verify-dialog,
+.report-dialog {
+    max-width: 440px;
+}
+
+.verify-modal,
+.report-modal {
+    gap: 14px;
+    padding: 30px;
+    overflow-y: auto; /* small phones: these have no separate footer */
+}
+
+.verify-modal {
+    align-items: center;
+    text-align: center;
+}
+
+.verify-icon {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    width: 56px;
+    height: 56px;
+    border: 1.5px solid rgba(var(--accent-rgb), 0.5);
+    border-radius: 14px;
+    color: var(--accent);
+}
+
+.verify-title,
+.report-title {
+    font-size: 22px;
+    line-height: 1.25;
+}
+
+.report-title {
+    padding-right: 40px;
+}
+
+.verify-text {
+    font-size: 15px;
+    line-height: 1.5;
+    color: rgba(var(--secondary-rgb), 0.8);
+    overflow-wrap: anywhere;
+}
+
+.verify-buttons {
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+    width: 100%;
+}
+
+.verify-message,
+.report-message {
+    margin: 0;
+    min-height: 0;
+}
+
+.verify-message:empty,
+.report-message:empty {
+    display: none;
+}
+
+.report-quote {
+    padding: 10px 12px;
+    border-left: 3px solid rgba(var(--accent-rgb), 0.5);
+    border-radius: 4px;
+    background: rgba(var(--secondary-rgb), 0.05);
+    font-size: 14px;
+    color: rgba(var(--secondary-rgb), 0.8);
+    overflow-wrap: anywhere;
+}
+
+.report-reasons {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    border: none;
+    padding: 0;
+    margin: 0;
+}
+
+.report-reasons legend {
+    margin-bottom: 8px;
+}
+
+.report-reason {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    padding: 10px 12px;
+    border: 1px solid rgba(var(--accent-rgb), 0.2);
+    border-radius: 8px;
+    font-size: 15px;
+    cursor: pointer;
+}
+
+.report-reason:has(input:checked) {
+    border-color: var(--accent);
+    background: rgba(var(--accent-rgb), 0.08);
+}
+
+.report-reason input {
+    accent-color: var(--accent);
+    width: 16px;
+    height: 16px;
+    margin: 0;
+}
+
+.report-note {
+    font-size: 12px;
+    text-align: center;
+    color: rgba(var(--secondary-rgb), 0.5);
+}
+
+/* Settings: e-mail not confirmed yet */
+.verify-note {
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+    margin-top: 20px;
+    padding: 18px 20px;
+    border: 1px solid rgba(var(--accent-rgb), 0.45);
+    border-radius: 12px;
+    background: rgba(var(--accent-rgb), 0.07);
+    font-size: 14px;
+    line-height: 1.5;
+}
+
+.verify-note[hidden] {
+    display: none;
+}
+
+.verify-note-buttons {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 16px;
+}
+
+.verify-note-buttons .link-btn {
+    align-self: center;
+    color: var(--accent);
+}
+
+.verify-note-message {
+    font-size: 13px;
+    color: var(--success);
+}
+
+.verify-note-message:empty {
+    display: none;
+}
+
+.verify-note-message.error {
+    color: var(--danger);
+}
+
+/* Language switch for visitors (auth.js) */
+.lang-btn {
+    padding: 6px 8px;
+    border: 1px solid rgba(var(--secondary-rgb), 0.2);
+    border-radius: 6px;
+    background: none;
+    color: rgba(var(--secondary-rgb), 0.8);
+    font: inherit;
+    font-size: 12px;
+    font-weight: 700;
+    letter-spacing: 0.5px;
+    cursor: pointer;
+}
+
+.lang-btn:hover {
+    border-color: var(--accent);
+    color: var(--accent);
+}
+
+.lang-btn[hidden] {
+    display: none;
+}
+
+.dropdown-lang-value {
+    margin-left: auto;
+    font-size: 12px;
+    font-weight: 700;
+    color: rgba(var(--secondary-rgb), 0.55);
+}
+
+/* Bahasa Indonesia: hidden until translated (theme.js, i18n.js) */
+.lang-pending body {
+    visibility: hidden;
 }

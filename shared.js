@@ -1,4 +1,5 @@
 // Helpers shared by the page scripts (home.js, profile.js, edit-profile.js, ...).
+import { t, locale } from "./i18n.js";
 
 // Meet types. The same list is in firestore.rules, in the Type options and in the
 // filter chips in index.html: change them all together.
@@ -38,18 +39,18 @@ export function initials(name) {
 }
 
 export function formatWhen(date) {
-    return date.toLocaleString(undefined, {
+    return date.toLocaleString(locale, {
         weekday: "short", day: "numeric", month: "short", hour: "numeric", minute: "2-digit"
     });
 }
 
 // Pieces of a date for the card's calendar block: { month: "DEC", day: "21", when: "Mon · 21:45" }
 export function dateParts(date) {
-    const time = date.toLocaleTimeString(undefined, { hour: "numeric", minute: "2-digit" });
+    const time = date.toLocaleTimeString(locale, { hour: "numeric", minute: "2-digit" });
     return {
-        month: date.toLocaleDateString(undefined, { month: "short" }).replace(".", "").toUpperCase(),
+        month: date.toLocaleDateString(locale, { month: "short" }).replace(".", "").toUpperCase(),
         day: String(date.getDate()),
-        when: date.toLocaleDateString(undefined, { weekday: "short" }) + " · " + time
+        when: date.toLocaleDateString(locale, { weekday: "short" }) + " · " + time
     };
 }
 
@@ -61,7 +62,7 @@ export function meetFromDoc(d) {
     const pinned = typeof data.lat === "number" && typeof data.lng === "number";
     return {
         id: d.id,
-        title: data.title || "Untitled meet",
+        title: data.title || t("Untitled meet"),
         type: data.type || "All Cars",
         location: data.location || "",
         lat: pinned ? data.lat : null,
@@ -178,7 +179,7 @@ export function meetRow(meet, badge = null) {
 
     if (meet.photo) row.append(meetPicture(meet, "meet-row-picture"));
     else row.classList.add("no-photo");
-    row.append(info, el("span", "meet-row-badge", badge || (ended ? "Ended" : meet.type)));
+    row.append(info, el("span", "meet-row-badge", badge || (ended ? t("Ended") : t(meet.type))));
     return row;
 }
 

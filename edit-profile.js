@@ -18,6 +18,7 @@ import { auth, db } from "./firebase-init.js";
 import { refreshNav } from "./auth.js";
 import { MAX_DURATION_HOURS, MAX_BIO_CHARS, avatarElement, resizeAvatar } from "./shared.js";
 import { ensureOwnProfile, rememberProfile } from "./profiles.js";
+import { t } from "./i18n.js";
 
 const form = document.getElementById("profile-form");
 const nameInput = document.getElementById("profile-name");
@@ -43,7 +44,7 @@ function showMessage(text, isError = false) {
 function showAvatar() {
     avatarPreview.replaceChildren(avatarElement({ name: nameInput.value || "Member", photo: pendingAvatar }, "avatar-preview-inner"));
     avatarRemove.hidden = !pendingAvatar;
-    avatarPickText.textContent = pendingAvatar ? "Change picture" : "Choose picture";
+    avatarPickText.textContent = pendingAvatar ? t("Change picture") : t("Choose picture");
 }
 
 function updateCounter() {
@@ -76,7 +77,7 @@ avatarInput.addEventListener("change", async () => {
     if (!file) return;
     avatarBusy = true;
     saveButton.disabled = true;
-    avatarPickText.textContent = "Preparing…";
+    avatarPickText.textContent = t("Preparing…");
     showMessage("");
     try {
         pendingAvatar = await resizeAvatar(file);
@@ -84,8 +85,8 @@ avatarInput.addEventListener("change", async () => {
     } catch (error) {
         console.error(error);
         showMessage(error.message === "not-an-image"
-            ? "That file isn't a picture. Pick a JPG or PNG photo."
-            : "Couldn't use that picture. Try a different one.", true);
+            ? t("That file isn't a picture. Pick a JPG or PNG photo.")
+            : t("Couldn't use that picture. Try a different one."), true);
     } finally {
         avatarBusy = false;
         saveButton.disabled = false;
@@ -112,8 +113,8 @@ form.addEventListener("submit", async e => {
 
     const name = nameInput.value.trim();
     const bio = bioInput.value.trim();
-    if (!name) return showMessage("Enter a name.", true);
-    if (bio.length > MAX_BIO_CHARS) return showMessage(`Keep your bio under ${MAX_BIO_CHARS} characters.`, true);
+    if (!name) return showMessage(t("Enter a name."), true);
+    if (bio.length > MAX_BIO_CHARS) return showMessage(t("Keep your bio under {n} characters.", { n: MAX_BIO_CHARS }), true);
 
     saveButton.disabled = true;
     showMessage("");
@@ -131,10 +132,10 @@ form.addEventListener("submit", async e => {
         avatarChanged = false;
         rememberProfile(profile);
         refreshNav(user, profile);
-        showMessage("Profile saved.");
+        showMessage(t("Profile saved."));
     } catch (error) {
         console.error(error);
-        showMessage("Couldn't save your profile. Please try again.", true);
+        showMessage(t("Couldn't save your profile. Please try again."), true);
     } finally {
         saveButton.disabled = false;
     }
@@ -158,6 +159,6 @@ onAuthStateChanged(auth, async user => {
         saveButton.disabled = false;
     } catch (error) {
         console.error(error);
-        showMessage("Couldn't load your profile. Try refreshing the page.", true);
+        showMessage(t("Couldn't load your profile. Try refreshing the page."), true);
     }
 });

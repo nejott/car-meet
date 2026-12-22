@@ -1,0 +1,16 @@
+{
+    "name": "NGEBUT - Car meets",
+    "short_name": "NGEBUT",
+    "description": "Find and join car meets across Indonesia, or host your own.",
+    "lang": "en",
+    "start_url": "./index.html",
+    "scope": "./",
+    "display": "standalone",
+    "background_color": "#0A1428",
+    "theme_color": "#0A1428",
+    "icons": [
+        { "src": "icons/icon-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any" },
+        { "src": "icons/icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any" },
+        { "src": "icons/icon-maskable-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
+    ]
+}

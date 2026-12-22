@@ -15,6 +15,7 @@ import { auth, db } from "./firebase-init.js";
 import { MAX_DURATION_HOURS, el, meetFromDoc, hasEnded, avatarElement, meetRow } from "./shared.js";
 import { getProfile, ensureOwnProfile } from "./profiles.js";
 import { countFollows, isFollowing, followButton } from "./follows.js";
+import { t, locale } from "./i18n.js";
 
 const requestedUid = new URLSearchParams(location.search).get("uid");
 const hostingList = document.getElementById("hosting-list");
@@ -66,9 +67,9 @@ async function showFollows(uid, user, isOwn) {
 
         if (isOwn) return;
         if (!user) {
-            const login = el("a", "follow-btn", "Follow");
+            const login = el("a", "follow-btn", t("Follow"));
             login.href = "login.html";
-            login.title = "Log in to follow";
+            login.title = t("Log in to follow");
             slot.replaceChildren(login);
             return;
         }
@@ -91,7 +92,7 @@ async function showProfile(uid, user) {
     const hosted = sortForProfile(hostedSnap.docs.map(meetFromDoc));
 
     if (!profile && hosted.length === 0 && !isOwn) {
-        document.getElementById("hero-name").textContent = "Profile not found";
+        document.getElementById("hero-name").textContent = t("Profile not found");
         document.getElementById("hero-avatar").replaceChildren(avatarElement({ name: "?" }, "hero-avatar-inner"));
         document.getElementById("hosting-section").hidden = true;
         return;
@@ -104,7 +105,7 @@ async function showProfile(uid, user) {
     document.getElementById("hero-avatar").replaceChildren(avatarElement({ name, photo: profile && profile.photo }, "hero-avatar-inner"));
     if (profile && profile.createdAt) {
         document.getElementById("hero-since").textContent =
-            "Member since " + profile.createdAt.toLocaleDateString(undefined, { month: "long", year: "numeric" });
+            t("Member since {date}", { date: profile.createdAt.toLocaleDateString(locale, { month: "long", year: "numeric" }) });
     }
     document.getElementById("edit-profile-link").hidden = !isOwn;
     if (profile) showFollows(uid, user, isOwn); // runs alongside the rest
@@ -116,19 +117,19 @@ async function showProfile(uid, user) {
         bioText.textContent = bio;
         document.getElementById("bio-section").hidden = false;
     } else if (isOwn) {
-        const link = el("a", "inline-link", "Add one on Edit profile");
+        const link = el("a", "inline-link", t("Add one on Edit profile"));
         link.href = "edit-profile.html";
-        bioText.replaceChildren("You haven't written a bio yet. ", link, ".");
+        bioText.replaceChildren(t("You haven't written a bio yet. "), link, ".");
         bioText.classList.add("is-empty");
         document.getElementById("bio-section").hidden = false;
     }
 
     // Meets they host
-    document.getElementById("hosting-title").textContent = isOwn ? "Meets I'm hosting" : "Meets hosted";
+    document.getElementById("hosting-title").textContent = isOwn ? t("Meets I'm hosting") : t("Meets hosted");
     document.getElementById("hosting-section").hidden = false;
     showList(hostingList, hosted, isOwn
-        ? ["You're not hosting any meets. ", homeLink("Create one on the home page"), "."]
-        : [name + " isn't hosting any meets."]);
+        ? [t("You're not hosting any meets. "), homeLink(t("Create one on the home page")), "."]
+        : [t("{name} isn't hosting any meets.", { name })]);
 
     // Your own profile also lists upcoming meets by others that you've joined
     if (isOwn) {
@@ -138,7 +139,7 @@ async function showProfile(uid, user) {
         const others = upcomingSnap.docs.map(meetFromDoc).filter(m => !hasEnded(m) && m.createdBy !== uid);
         const signUps = await Promise.all(others.map(m => getDoc(doc(db, "meets", m.id, "attendees", uid))));
         showList(goingList, others.filter((m, i) => signUps[i].exists()),
-            ["You haven't joined any upcoming meets. ", homeLink("Find one on the home page"), "."]);
+            [t("You haven't joined any upcoming meets. "), homeLink(t("Find one on the home page")), "."]);
     }
 }
 
@@ -155,7 +156,7 @@ onAuthStateChanged(auth, async user => {
         await showProfile(uid, user);
     } catch (error) {
         console.error(error);
-        document.getElementById("hero-name").textContent = "Couldn't load this profile";
+        document.getElementById("hero-name").textContent = t("Couldn't load this profile");
         document.getElementById("hero-avatar").replaceChildren(avatarElement({ name: "?" }, "hero-avatar-inner"));
         document.getElementById("hosting-section").hidden = true;
         document.getElementById("going-section").hidden = true;

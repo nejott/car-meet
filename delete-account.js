@@ -16,6 +16,7 @@ import {
 } from "https://www.gstatic.com/firebasejs/13.5.1/firebase-firestore.js";
 import { auth, db } from "./firebase-init.js";
 import { friendlyError } from "./auth.js";
+import { t } from "./i18n.js";
 
 const form = document.getElementById("delete-form");
 const button = form.querySelector('button[type="submit"]');
@@ -97,8 +98,8 @@ form.addEventListener("submit", async e => {
     const user = auth.currentUser;
     const password = document.getElementById("delete-password").value;
 
-    if (!password) return showMessage("Enter your password.", true);
-    if (!document.getElementById("delete-confirm").checked) return showMessage("Tick the box to confirm.", true);
+    if (!password) return showMessage(t("Enter your password."), true);
+    if (!document.getElementById("delete-confirm").checked) return showMessage(t("Tick the box to confirm."), true);
 
     button.disabled = true;
     showMessage("");
@@ -106,14 +107,14 @@ form.addEventListener("submit", async e => {
         // Firebase asks for the password again before deleting an account
         await reauthenticateWithCredential(user, EmailAuthProvider.credential(user.email, password));
         deleting = true;
-        showMessage("Deleting your account…");
+        showMessage(t("Deleting your account…"));
         await deleteEverything(user);
         window.location.href = "index.html";
     } catch (error) {
         console.error(error);
         deleting = false;
         const wrongPassword = ["auth/invalid-credential", "auth/wrong-password"].includes(error.code);
-        showMessage(wrongPassword ? "That password is wrong." : friendlyError(error), true);
+        showMessage(wrongPassword ? t("That password is wrong.") : friendlyError(error), true);
         button.disabled = false;
     }
 });

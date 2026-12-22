@@ -3,6 +3,7 @@
 // Suggestions come from Photon (https://photon.komoot.io), a free search over OpenStreetMap
 // that needs no key. The map uses Leaflet with OpenStreetMap tiles, loaded only when needed.
 import { el } from "./shared.js";
+import { t } from "./i18n.js";
 
 const SEARCH_URL = "https://photon.komoot.io/api/";
 const MAX_LOCATION_CHARS = 100; // same limit as the location field and firestore.rules
@@ -144,7 +145,7 @@ export function attachPlaceSearch(input, onPick) {
             item.addEventListener("click", () => pick(i));
             list.append(item);
         });
-        list.append(el("li", "place-credit", "Search by Photon · © OpenStreetMap"));
+        list.append(el("li", "place-credit", t("Search by Photon · © OpenStreetMap")));
         list.hidden = false;
         input.setAttribute("aria-expanded", "true");
         list.scrollIntoView({ block: "nearest" }); // scroll the form so the whole list shows

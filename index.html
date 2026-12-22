@@ -4,6 +4,25 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>NGEBUT - Car Meets</title>
+    <meta name="description" content="Find and join car meets across Indonesia, or host your own.">
+    <meta name="theme-color" content="#0A1428">
+    <!-- Link previews (WhatsApp, Instagram, X, ...) -->
+    <meta property="og:type" content="website">
+    <meta property="og:site_name" content="NGEBUT">
+    <meta property="og:title" content="NGEBUT - Car meets in Indonesia">
+    <meta property="og:description" content="Find a meet near you, see who's going, and join in. Or host your own.">
+    <meta property="og:url" content="https://nejott.github.io/car-meet/">
+    <meta property="og:image" content="https://nejott.github.io/car-meet/og-image.png">
+    <meta property="og:image:width" content="1200">
+    <meta property="og:image:height" content="630">
+    <meta property="og:image:alt" content="NGEBUT: car meets across Indonesia">
+    <meta name="twitter:card" content="summary_large_image">
+    <!-- Installable app (manifest.webmanifest, sw.js) -->
+    <link rel="manifest" href="manifest.webmanifest">
+    <link rel="icon" href="icons/favicon-48.png" type="image/png" sizes="48x48">
+    <link rel="icon" href="icons/icon-192.png" type="image/png" sizes="192x192">
+    <link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
+    <meta name="apple-mobile-web-app-title" content="NGEBUT">
     <script src="theme.js"></script>
     <link rel="stylesheet" href="home-page.css">
 </head>
@@ -51,6 +70,17 @@
                             <button type="button" class="chip" data-type="Classic" aria-pressed="false">Classic</button>
                             <button type="button" class="chip" data-type="Off-road" aria-pressed="false">Off-road</button>
                         </div>
+                        <div class="filter-group-label" id="filter-near-label">Distance</div>
+                        <div class="chip-row" role="group" aria-labelledby="filter-near-label">
+                            <button type="button" class="chip" data-near="any" aria-pressed="true">Any distance</button>
+                            <button type="button" class="chip" data-near="10" aria-pressed="false">Within 10 km</button>
+                            <button type="button" class="chip" data-near="25" aria-pressed="false">Within 25 km</button>
+                            <button type="button" class="chip" data-near="50" aria-pressed="false">Within 50 km</button>
+                        </div>
+                        <p class="near-hint" id="near-hint" aria-live="polite">
+                            <span id="near-hint-text"></span>
+                            <button type="button" class="link-btn" id="near-locate">Use my location</button>
+                        </p>
                         <div class="filter-panel-footer">
                             <button type="button" class="link-btn" id="filter-reset">Reset</button>
                             <button type="button" class="filter-done" id="filter-done">Done</button>
@@ -113,11 +143,28 @@
 
                 <div class="attendees-section">
                     <div class="attendees-title" id="attendeesTitle">Attendees</div>
+                    <p class="friends-going" id="friends-going" hidden></p>
                     <div class="attendee-avatars" id="attendeeAvatars"></div>
-                    <button type="button" class="share-btn" id="share-btn">
-                        <svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="18" cy="5" r="3"/><circle cx="6" cy="12" r="3"/><circle cx="18" cy="19" r="3"/><path d="M8.59 13.51l6.83 3.98M15.41 6.51l-6.82 3.98"/></svg>
-                        <span id="share-label">Share meet</span>
-                    </button>
+
+                    <!-- Share, add to calendar (calendar.js), report (report.js) -->
+                    <div class="meet-actions">
+                        <button type="button" class="share-btn" id="share-btn">
+                            <svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="18" cy="5" r="3"/><circle cx="6" cy="12" r="3"/><circle cx="18" cy="19" r="3"/><path d="M8.59 13.51l6.83 3.98M15.41 6.51l-6.82 3.98"/></svg>
+                            <span id="share-label">Share meet</span>
+                        </button>
+                        <button type="button" class="share-btn" id="calendar-btn" aria-expanded="false" aria-controls="calendar-options">
+                            <svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="18" rx="2"/><path d="M16 2v4M8 2v4M3 10h18M12 14v4M10 16h4"/></svg>
+                            <span>Add to calendar</span>
+                        </button>
+                        <button type="button" class="report-link" id="report-meet-btn" hidden>
+                            <svg viewBox="0 0 24 24" width="15" height="15" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 15s1-1 4-1 5 2 8 2 4-1 4-1V3s-1 1-4 1-5-2-8-2-4 1-4 1zM4 22v-7"/></svg>
+                            <span>Report</span>
+                        </button>
+                    </div>
+                    <div class="calendar-options" id="calendar-options" hidden>
+                        <a class="calendar-option" id="calendar-google" target="_blank" rel="noopener noreferrer">Google Calendar</a>
+                        <button type="button" class="calendar-option" id="calendar-ics">Apple / Outlook (.ics file)</button>
+                    </div>
                 </div>
 
                 <!-- Comments (comments.js) -->

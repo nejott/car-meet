@@ -9,8 +9,8 @@ import {
     query,
     orderBy,
     onSnapshot,
-    setDoc,
     deleteDoc,
+    writeBatch,
     serverTimestamp
 } from "https://www.gstatic.com/firebasejs/13.5.1/firebase-firestore.js";
 import { db } from "./firebase-init.js";
@@ -18,6 +18,10 @@ import { el, avatarElement, profileUrl, skeletonRows } from "./shared.js";
 import { getProfile } from "./profiles.js";
 import { icon } from "./icons.js";
 import { notify, unnotify, senderName, timeAgo } from "./notifications.js";
+import { ensureVerified } from "./verify.js";
+import { countNewComment, LimitError } from "./limits.js";
+import { t, locale } from "./i18n.js";
+import { openReport, reportButton } from "./report.js";
 
 export const MAX_COMMENT_CHARS = 500; // the same limit is in firestore.rules
 const QUOTE_CHARS = 120;              // how much of a comment the host's notification shows
@@ -60,10 +64,10 @@ export function setupComments({ title, list, form, input, loginNote, getUser }) 
         const nameLink = el("a", "comment-name", name);
         nameLink.href = profileUrl(comment.uid);
         head.append(nameLink);
-        if (meet && comment.uid === meet.createdBy) head.append(el("span", "comment-host", "Host"));
+        if (meet && comment.uid === meet.createdBy) head.append(el("span", "comment-host", t("Host")));
         const time = el("time", "comment-time", timeAgo(comment.createdAt));
         time.dateTime = comment.createdAt.toISOString();
-        time.title = comment.createdAt.toLocaleString();
+        time.title = comment.createdAt.toLocaleString(locale);
         head.append(time);
 
         const body = el("div", "comment-body");
@@ -71,6 +75,19 @@ export function setupComments({ title, list, form, input, loginNote, getUser }) 
         row.append(avatarLink, body);
 
         if (canDelete(comment)) row.append(deleteButton(comment));
+        const user = getUser();
+        if (user && comment.uid !== user.uid) {
+            // Report someone else's comment (report.js)
+            row.append(reportButton(t("Report comment"), () => openReport({
+                kind: "comment",
+                meetId: meet.id,
+                commentId: comment.id,
+                targetUid: comment.uid,
+                targetText: comment.text,
+                quote: `${name}: "${comment.text.length > 140 ? comment.text.slice(0, 139) + "…" : comment.text}"`,
+                user
+            })));
+        }
         loadProfile(comment.uid);
         return row;
     }
@@ -79,15 +96,15 @@ export function setupComments({ title, list, form, input, loginNote, getUser }) 
     function deleteButton(comment) {
         const button = el("button", "comment-delete");
         button.type = "button";
-        button.setAttribute("aria-label", "Delete comment");
-        button.title = "Delete comment";
+        button.setAttribute("aria-label", t("Delete comment"));
+        button.title = t("Delete comment");
         button.append(icon("trash", 16));
         let armed = false;
         button.addEventListener("click", async () => {
             if (!armed) {
                 armed = true;
                 button.classList.add("is-armed");
-                button.replaceChildren("Delete?");
+                button.replaceChildren(t("Delete?"));
                 setTimeout(() => {
                     if (!button.isConnected || button.disabled) return;
                     armed = false;
@@ -103,7 +120,7 @@ export function setupComments({ title, list, form, input, loginNote, getUser }) 
             } catch (error) {
                 console.error(error);
                 button.disabled = false;
-                button.replaceChildren("Try again");
+                button.replaceChildren(t("Try again"));
             }
         });
         return button;
@@ -116,18 +133,18 @@ export function setupComments({ title, list, form, input, loginNote, getUser }) 
         loginNote.hidden = Boolean(user);
 
         if (comments === null) {
-            title.textContent = "Comments";
+            title.textContent = t("Comments");
             list.replaceChildren(...skeletonRows(2, 32));
             return;
         }
         if (comments === "error") {
-            title.textContent = "Comments";
-            list.replaceChildren(el("p", "attendees-empty", "Couldn't load comments right now."));
+            title.textContent = t("Comments");
+            list.replaceChildren(el("p", "attendees-empty", t("Couldn't load comments right now.")));
             return;
         }
-        title.textContent = `Comments (${comments.length})`;
+        title.textContent = t("Comments ({n})", { n: comments.length });
         if (comments.length === 0) {
-            list.replaceChildren(el("p", "attendees-empty", user ? "No comments yet. Ask a question or say hi!" : "No comments yet."));
+            list.replaceChildren(el("p", "attendees-empty", user ? t("No comments yet. Ask a question or say hi!") : t("No comments yet.")));
             return;
         }
         list.replaceChildren(...comments.map(commentRow));
@@ -176,6 +193,7 @@ export function setupComments({ title, list, form, input, loginNote, getUser }) 
         comments = null;
         input.value = "";
         resize();
+        clearError();
     }
 
     // The box grows with the text, up to a few lines
@@ -210,9 +228,15 @@ export function setupComments({ title, list, form, input, loginNote, getUser }) 
         const target = meet;
         posting = true;
         updateSend();
+        clearError();
         try {
+            // Comments need a confirmed e-mail (verify.js); the text stays in the box meanwhile
+            if (!(await ensureVerified(user, t("To keep spam off NGEBUT, confirm your e-mail before writing comments.")))) return;
             const ref = doc(collection(db, "meets", target.id, "comments"));
-            await setDoc(ref, { uid: user.uid, name: await senderName(), text, createdAt: serverTimestamp() });
+            const batch = writeBatch(db);
+            await countNewComment(batch, user.uid, ref.id); // one every 10 seconds (limits.js)
+            batch.set(ref, { uid: user.uid, name: await senderName(), text, createdAt: serverTimestamp() });
+            await batch.commit();
             input.value = "";
             resize();
             // Tell the host (not when the host comments on their own meet)
@@ -224,13 +248,33 @@ export function setupComments({ title, list, form, input, loginNote, getUser }) 
                 text: quote
             });
         } catch (error) {
-            console.error(error);
-            list.append(el("p", "comment-error", "Couldn't post your comment. Please try again."));
+            if (error instanceof LimitError) {
+                const seconds = Math.max(1, Math.ceil((error.waitUntil - Date.now()) / 1000));
+                showError(t("Slow down a little: you can comment again in {n} s.", { n: seconds }));
+            } else {
+                console.error(error);
+                showError(t("Couldn't post your comment. Please try again."));
+            }
         } finally {
             posting = false;
             updateSend();
         }
     });
+
+    // A message under the box, after a failed post
+    const errorLine = el("p", "comment-error");
+    errorLine.setAttribute("role", "alert");
+    errorLine.hidden = true;
+    form.after(errorLine);
+
+    function showError(text) {
+        errorLine.textContent = text;
+        errorLine.hidden = false;
+    }
+
+    function clearError() {
+        errorLine.hidden = true;
+    }
 
     updateSend();
     return { show, hide, render };

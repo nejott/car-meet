@@ -14,6 +14,17 @@ service cloud.firestore {
       return value is string && value.size() >= minLength && value.size() <= maxLength;
     }
 
+    // Creating meets and writing comments needs a confirmed e-mail address (verify.js),
+    // so throwaway accounts can't flood the site.
+    function emailVerified() {
+      return request.auth.token.email_verified == true;
+    }
+
+    // The member's limits/{uid} document as it will be after this write (see "limits" below).
+    function limitsAfter() {
+      return getAfter(/databases/$(database)/documents/limits/$(request.auth.uid)).data;
+    }
+
     // A meet photo: a JPEG shrunk in the browser, stored as a "data:" URL.
     // The size limit matches MAX_PHOTO_CHARS in shared.js.
     function isPhoto(value) {
@@ -58,8 +69,12 @@ service cloud.firestore {
       // Anyone can see meets.
       allow read: if true;
 
-      // Signed-in users can create a meet as themselves.
+      // Signed-in users with a confirmed e-mail can create a meet as themselves, at most 5 a day:
+      // the same save must count it in their limits document.
       allow create: if signedIn()
+        && emailVerified()
+        && limitsAfter().lastMeetId == meetId
+        && limitsAfter().lastMeetAt == request.time
         && isValidMeet(request.resource.data)
         && isFutureStart(request.resource.data.startsAt)
         && request.resource.data.createdBy == request.auth.uid
@@ -112,9 +127,13 @@ service cloud.firestore {
         // Anyone can read them.
         allow read: if true;
 
-        // Signed-in users can comment as themselves on a meet that exists. No editing.
+        // Signed-in users with a confirmed e-mail can comment as themselves on a meet that exists,
+        // at most one comment every 10 seconds (counted in their limits document). No editing.
         // The length limit matches MAX_COMMENT_CHARS in comments.js.
         allow create: if signedIn()
+          && emailVerified()
+          && limitsAfter().lastCommentId == commentId
+          && limitsAfter().lastCommentAt == request.time
           && exists(/databases/$(database)/documents/meets/$(meetId))
           && request.resource.data.keys().hasOnly(['uid', 'name', 'text', 'createdAt'])
           && request.resource.data.uid == request.auth.uid
@@ -258,6 +277,92 @@ service cloud.firestore {
           && noteId == 'cancel_' + data.meetId
           && get(/databases/$(database)/documents/meets/$(data.meetId)).data.createdBy == request.auth.uid
           && !existsAfter(/databases/$(database)/documents/meets/$(data.meetId)));
+    }
+
+    // limits/{userId}: when someone last created a meet or wrote a comment, to slow down spam.
+    // Saved together with every new meet (limits.js) and comment; the rules above check that it was.
+    //   meetWindowStart, meetsInWindow: the first meet of the current 24 hours, and how many since (max 5)
+    //   lastMeetId, lastMeetAt:         the newest meet
+    //   lastCommentId, lastCommentAt:   the newest comment (the next one must be 10 seconds later)
+    // It can't be deleted, so the counts can't be reset.
+    match /limits/{userId} {
+      allow read: if signedIn() && request.auth.uid == userId;
+
+      allow create: if signedIn()
+        && request.auth.uid == userId
+        && isValidLimits(request.resource.data)
+        && meetCountOk({}, request.resource.data)
+        && commentGapOk({}, request.resource.data);
+
+      allow update: if signedIn()
+        && request.auth.uid == userId
+        && isValidLimits(request.resource.data)
+        && meetCountOk(resource.data, request.resource.data)
+        && commentGapOk(resource.data, request.resource.data);
+    }
+
+    function isValidLimits(data) {
+      return data.keys().hasOnly(['meetWindowStart', 'meetsInWindow', 'lastMeetId', 'lastMeetAt',
+                                  'lastCommentId', 'lastCommentAt']);
+    }
+
+    // Either the meet part is unchanged, or it counts one new meet made now:
+    // the first one after 24 hours starts a new count, otherwise the count goes up by one, up to 5.
+    function meetCountOk(before, after) {
+      return (after.get('lastMeetId', null) == before.get('lastMeetId', null)
+          && after.get('lastMeetAt', null) == before.get('lastMeetAt', null)
+          && after.get('meetWindowStart', null) == before.get('meetWindowStart', null)
+          && after.get('meetsInWindow', null) == before.get('meetsInWindow', null))
+        || (isText(after.get('lastMeetId', null), 1, 100)
+          && after.get('lastMeetId', null) != before.get('lastMeetId', null)
+          && after.get('lastMeetAt', null) == request.time
+          && ((newMeetWindow(before)
+               && after.get('meetWindowStart', null) == request.time
+               && after.get('meetsInWindow', null) == 1)
+            || (!newMeetWindow(before)
+               && after.get('meetWindowStart', null) == before.meetWindowStart
+               && after.get('meetsInWindow', null) == before.meetsInWindow + 1
+               && after.get('meetsInWindow', null) <= 5)));
+    }
+
+    function newMeetWindow(before) {
+      return !('meetWindowStart' in before)
+        || !('meetsInWindow' in before)
+        || before.meetWindowStart + duration.value(24, 'h') <= request.time;
+    }
+
+    // Either the comment part is unchanged, or it records one new comment made now,
+    // at least 10 seconds after the one before.
+    function commentGapOk(before, after) {
+      return (after.get('lastCommentId', null) == before.get('lastCommentId', null)
+          && after.get('lastCommentAt', null) == before.get('lastCommentAt', null))
+        || (isText(after.get('lastCommentId', null), 1, 100)
+          && after.get('lastCommentId', null) != before.get('lastCommentId', null)
+          && after.get('lastCommentAt', null) == request.time
+          && (!('lastCommentAt' in before)
+              || before.lastCommentAt + duration.value(10, 's') <= request.time));
+    }
+
+    // reports/{reporterUid_meetId} or reports/{reporterUid_meetId_commentId}: a member flags a meet
+    // or a comment (report.js). Nobody can read them on the site: read them in the Firebase console
+    // (Firestore Database > Data > reports). One report per person per meet or comment.
+    match /reports/{reportId} {
+      allow create: if signedIn()
+        && request.resource.data.keys().hasOnly(['kind', 'meetId', 'commentId', 'reason', 'details',
+                                                 'targetUid', 'targetText', 'reporterUid', 'createdAt'])
+        && request.resource.data.reporterUid == request.auth.uid
+        && request.resource.data.reason in ['spam', 'scam', 'offensive', 'other']
+        && isText(request.resource.data.meetId, 1, 100)
+        && isText(request.resource.data.details, 0, 300)
+        && isText(request.resource.data.targetUid, 0, 128)
+        && isText(request.resource.data.targetText, 0, 1100)
+        && request.resource.data.createdAt == request.time
+        && ((request.resource.data.kind == 'meet'
+             && !('commentId' in request.resource.data)
+             && reportId == request.auth.uid + '_' + request.resource.data.meetId)
+          || (request.resource.data.kind == 'comment'
+             && isText(request.resource.data.commentId, 1, 100)
+             && reportId == request.auth.uid + '_' + request.resource.data.meetId + '_' + request.resource.data.commentId));
     }
 
     // Everything else is locked.

@@ -42,6 +42,12 @@ import { attachPlaceSearch, showMap, mapsLink, pickerMap, placeAt } from "./plac
 import { icon } from "./icons.js";
 import { setupComments, commentsRef } from "./comments.js";
 import { notify, unnotify, notificationData } from "./notifications.js";
+import { ensureVerified } from "./verify.js";
+import { countNewMeet, LimitError, MAX_MEETS_PER_DAY } from "./limits.js";
+import { t, locale } from "./i18n.js";
+import { savedOrigin, locateMe, distanceKm, distanceText } from "./near.js";
+import { googleCalendarUrl, downloadIcs } from "./calendar.js";
+import { openReport } from "./report.js";
 
 const MAX_AVATARS = 12;
 
@@ -69,6 +75,10 @@ let meetToOpen = new URLSearchParams(location.hash.slice(1)).get("meet");
 // Filters above the cards, and the search box in the nav bar (index.html?q=... from other pages)
 let filterWhen = "any";   // "any" | "today" | "weekend" | "week"
 let filterType = "all";   // "all" or one of MEET_TYPES
+let filterNear = "any";   // "any" or the most km away, "10" | "25" | "50"
+let origin = savedOrigin(); // { lat, lng, label } the visitor's place (near.js), or null
+let following = new Set();  // uids the signed-in member follows, for "friends going"
+let stopFollowing = null;
 let searchText = (new URLSearchParams(location.search).get("q") || "").trim();
 
 const grid = document.getElementById("event-grid");
@@ -161,18 +171,18 @@ function renderCards() {
         return;
     }
     if (meetsState === "error") {
-        grid.append(el("p", "grid-status", "Couldn't load meets right now. Try refreshing the page."));
+        grid.append(el("p", "grid-status", t("Couldn't load meets right now. Try refreshing the page.")));
         return;
     }
     filterSummary.hidden = true;
     if (meets.length === 0) {
         const empty = el("div", "grid-empty");
-        const button = el("button", "create-btn", "+ Create a meet");
+        const button = el("button", "create-btn", t("+ Create a meet"));
         button.type = "button";
         button.addEventListener("click", openCreateForm);
         empty.append(
-            el("p", "grid-empty-title", "No upcoming meets yet"),
-            el("p", "grid-status", "Be the first: create a meet and others can join it."),
+            el("p", "grid-empty-title", t("No upcoming meets yet")),
+            el("p", "grid-status", t("Be the first: create a meet and others can join it.")),
             button
         );
         grid.append(empty);
@@ -181,19 +191,20 @@ function renderCards() {
 
     const shown = meets.filter(matchesFilters);
     if (filtersActive()) {
-        const words = searchText ? ` for "${searchText}"` : "";
+        const counts = { shown: shown.length, total: meets.length };
+        const summary = meets.length === 1 ? t("{shown} of {total} meet", counts) : t("{shown} of {total} meets", counts);
         document.getElementById("filter-summary-text").textContent =
-            `${shown.length} of ${meets.length} ${meets.length === 1 ? "meet" : "meets"}${words}`;
+            searchText ? t("{summary} for \"{search}\"", { summary, search: searchText }) : summary;
         filterSummary.hidden = false;
     }
     if (shown.length === 0) {
         const empty = el("div", "grid-empty");
-        const button = el("button", "secondary-btn", "Clear filters");
+        const button = el("button", "secondary-btn", t("Clear filters"));
         button.type = "button";
         button.addEventListener("click", clearFilters);
         empty.append(
-            el("p", "grid-empty-title", "No meets match"),
-            el("p", "grid-status", "Try another day or type, or search for something else."),
+            el("p", "grid-empty-title", t("No meets match")),
+            el("p", "grid-status", t("Try another day or type, or search for something else.")),
             button
         );
         grid.append(empty);
@@ -205,7 +216,12 @@ function renderCards() {
 // ---------- Filters and search ----------
 
 function filtersActive() {
-    return filterWhen !== "any" || filterType !== "all" || searchText !== "";
+    return filterWhen !== "any" || filterType !== "all" || filterNear !== "any" || searchText !== "";
+}
+
+// km from the visitor to a pinned meet, or null
+function meetDistance(meet) {
+    return origin && meet.lat !== null ? distanceKm(origin, meet) : null;
 }
 
 // This weekend: Saturday 00:00 to Monday 00:00 (the current one on a Saturday or Sunday)
@@ -237,6 +253,12 @@ function matchesFilters(meet) {
 
     if (filterType !== "all" && meet.type !== filterType) return false;
 
+    // Meets without a map pin can't be measured, so they're left out
+    if (filterNear !== "any") {
+        const km = meetDistance(meet);
+        if (km === null || km > Number(filterNear)) return false;
+    }
+
     if (searchText) {
         const haystack = [meet.title, meet.location, meet.creatorName, meet.type, meet.description].join(" ").toLowerCase();
         return searchText.toLowerCase().split(/\s+/).every(word => haystack.includes(word));
@@ -247,15 +269,55 @@ function matchesFilters(meet) {
 // The chips in the panel, and the number on the Filters button
 function showChips() {
     document.querySelectorAll("#filters .chip").forEach(chip => {
-        const on = chip.dataset.when ? chip.dataset.when === filterWhen : chip.dataset.type === filterType;
+        const on = chip.dataset.when ? chip.dataset.when === filterWhen
+            : chip.dataset.near ? chip.dataset.near === filterNear
+            : chip.dataset.type === filterType;
         chip.setAttribute("aria-pressed", String(on));
     });
-    const count = (filterWhen !== "any" ? 1 : 0) + (filterType !== "all" ? 1 : 0);
+    showNearHint();
+    const count = (filterWhen !== "any" ? 1 : 0) + (filterType !== "all" ? 1 : 0) + (filterNear !== "any" ? 1 : 0);
     const badge = document.getElementById("filter-count");
     badge.textContent = String(count);
     badge.hidden = count === 0;
-    filterButton.setAttribute("aria-label", count ? `Filters (${count} on)` : "Filters");
+    filterButton.setAttribute("aria-label", count ? t("Filters ({n} on)", { n: count }) : t("Filters"));
 }
+
+// Under the distance chips: where distances are measured from
+const nearHintText = document.getElementById("near-hint-text");
+const nearLocateButton = document.getElementById("near-locate");
+let locating = false;
+
+function showNearHint(text = null, isError = false) {
+    nearHintText.classList.toggle("error", isError);
+    if (text) nearHintText.textContent = text;
+    else if (!origin) nearHintText.textContent = t("Pick a distance to see meets near you.");
+    else if (filterNear !== "any") nearHintText.textContent = t("From {place}. Meets without a map pin are hidden.", { place: origin.label });
+    else nearHintText.textContent = t("Distances are from {place}.", { place: origin.label });
+    nearLocateButton.hidden = locating;
+}
+
+// Ask where the visitor is; then use the distance they picked
+async function useMyLocation(near) {
+    if (locating) return;
+    locating = true;
+    showNearHint(t("Finding your location…"));
+    try {
+        origin = await locateMe();
+        if (near) filterNear = near;
+        locating = false;
+        showChips();
+        renderCards();
+    } catch (error) {
+        locating = false;
+        const denied = error && error.code === 1;
+        showNearHint(denied
+            ? t("Location is blocked. Allow it for this site in your browser, then try again.")
+            : t("Couldn't find your location. Please try again."), true);
+    }
+}
+
+nearLocateButton.addEventListener("click", () => useMyLocation(null));
+showNearHint();
 
 // The Filters button opens a panel with the choices; it stays open while choosing
 const filterButton = document.getElementById("filter-btn");
@@ -274,6 +336,7 @@ document.getElementById("filter-done").addEventListener("click", () => {
 document.getElementById("filter-reset").addEventListener("click", () => {
     filterWhen = "any";
     filterType = "all";
+    filterNear = "any";
     showChips();
     renderCards();
 });
@@ -296,6 +359,7 @@ function rememberSearch() {
 function clearFilters() {
     filterWhen = "any";
     filterType = "all";
+    filterNear = "any";
     searchText = "";
     if (navSearch) navSearch.value = "";
     rememberSearch();
@@ -306,7 +370,12 @@ function clearFilters() {
 document.getElementById("filters").addEventListener("click", e => {
     const chip = e.target.closest(".chip");
     if (!chip) return;
+    if (chip.dataset.near && chip.dataset.near !== "any" && !origin) {
+        useMyLocation(chip.dataset.near); // a distance needs the visitor's place first
+        return;
+    }
     if (chip.dataset.when) filterWhen = chip.dataset.when;
+    else if (chip.dataset.near) filterNear = chip.dataset.near;
     else filterType = chip.dataset.type;
     showChips();
     renderCards();
@@ -336,35 +405,43 @@ function meetCard(meet) {
 
     // The photo with the type on it; without a photo, the type sits above the title instead
     const media = meet.photo ? el("span", "event-media") : null;
-    if (media) media.append(meetPicture(meet, "event-picture"), el("span", "event-type", meet.type));
+    if (media) media.append(meetPicture(meet, "event-picture"), el("span", "event-type", t(meet.type)));
 
     const date = dateParts(meet.startsAt);
     const calendar = el("span", "event-date");
     calendar.append(el("span", "event-month", date.month), el("span", "event-day", date.day));
     const info = el("span", "event-info");
-    if (!media) info.append(el("span", "event-type-inline", meet.type));
+    if (!media) info.append(el("span", "event-type-inline", t(meet.type)));
     info.append(
         el("span", "event-title", meet.title),
         el("span", "event-when", date.when),
         el("span", "event-location", meet.location)
     );
+    const km = meetDistance(meet);
+    if (km !== null) info.append(el("span", "event-distance", distanceText(km)));
     const body = el("span", "event-body");
     body.append(calendar, info);
 
     const host = el("span", "event-host");
     host.append(hostAvatar(meet), el("span", "event-host-name", meet.creatorName));
     const attending = el("span", "event-attending");
-    attending.append(el("span", "event-count", countText(meet.id)), " going");
-    const joined = el("span", "event-joined", "✓ Going");
+    attending.append(el("span", "event-count", countText(meet.id)), t(" going"));
+    const joined = el("span", "event-joined", t("✓ Going"));
     joined.hidden = !hasJoined(meet.id);
     const stats = el("span", "event-stats");
     stats.append(attending, joined);
     const footer = el("span", "event-footer");
     footer.append(host, stats);
 
+    // "Budi + 2 friends going" (people the member follows), filled in by updateCard
+    const friends = el("span", "event-friends");
+    friends.append(icon("users", 15), el("span", "event-friends-text"));
+    friends.hidden = true;
+
     if (media) card.append(media);
     else card.classList.add("no-photo");
-    card.append(body, footer);
+    card.append(body, friends, footer);
+    fillFriends(friends, meet.id);
     card.addEventListener("click", () => openMeet(meet.id));
     return card;
 }
@@ -410,6 +487,55 @@ function updateCard(meetId) {
     if (!card) return;
     card.querySelector(".event-count").textContent = countText(meetId);
     card.querySelector(".event-joined").hidden = !hasJoined(meetId);
+    fillFriends(card.querySelector(".event-friends"), meetId);
+}
+
+// ---------- Friends going ----------
+
+// Attendees the signed-in member follows (not themselves)
+function friendsGoing(meetId) {
+    const list = attendees[meetId];
+    if (!currentUser || !list || following.size === 0) return [];
+    return list.filter(person => person.uid !== currentUser.uid && following.has(person.uid));
+}
+
+function friendName(person) {
+    const profile = profiles[person.uid];
+    return (profile && profile.name) || person.name;
+}
+
+// "Budi is going", "Budi and Sari are going", "Budi + 3 friends going"
+function friendsText(meetId) {
+    const friends = friendsGoing(meetId);
+    if (friends.length === 0) return "";
+    const first = friendName(friends[0]);
+    if (friends.length === 1) return t("{name} is going", { name: first });
+    if (friends.length === 2) return t("{a} and {b} are going", { a: first, b: friendName(friends[1]) });
+    return t("{name} + {n} friends going", { name: first, n: friends.length - 1 });
+}
+
+function fillFriends(line, meetId) {
+    if (!line) return;
+    const text = friendsText(meetId);
+    line.hidden = !text;
+    line.querySelector(".event-friends-text").textContent = text;
+}
+
+// Keep the list of people the member follows up to date
+function listenToFollowing(user) {
+    if (stopFollowing) stopFollowing();
+    stopFollowing = null;
+    following = new Set();
+    if (!user) return;
+    stopFollowing = onSnapshot(
+        collection(db, "users", user.uid, "following"),
+        snapshot => {
+            following = new Set(snapshot.docs.map(d => d.id));
+            updateAllCards();
+            if (openMeetId) renderDialog();
+        },
+        error => console.error(error) // no "friends going", the rest still works
+    );
 }
 
 function updateAllCards() {
@@ -432,12 +558,12 @@ function renderDialog() {
 
     document.getElementById("modalPicture").replaceChildren(...(meet.photo ? [meetPicture(meet, "modal-picture-img")] : []));
     document.getElementById("modalTitle").textContent = meet.title;
-    document.getElementById("modalType").textContent = meet.type;
+    document.getElementById("modalType").textContent = t(meet.type);
     const hostLink = el("a", "modal-host-link", meet.creatorName);
     hostLink.href = profileUrl(meet.createdBy);
-    document.getElementById("modalHost").replaceChildren("Hosted by ", hostLink);
+    document.getElementById("modalHost").replaceChildren(t("Hosted by "), hostLink);
     document.getElementById("modalDateTime").textContent = formatWhen(meet.startsAt);
-    document.getElementById("modalDescription").textContent = meet.description || "No description.";
+    document.getElementById("modalDescription").textContent = meet.description || t("No description.");
 
     const location = document.getElementById("modalLocation");
     location.textContent = meet.location;
@@ -451,17 +577,20 @@ function renderDialog() {
     avatars.replaceChildren();
 
     if (attendeesFailed) {
-        title.textContent = "Attendees";
-        avatars.append(el("p", "attendees-empty", "Couldn't load who's going right now."));
+        title.textContent = t("Attendees");
+        avatars.append(el("p", "attendees-empty", t("Couldn't load who's going right now.")));
     } else if (!list) {
-        title.textContent = "Attendees";
+        title.textContent = t("Attendees");
         for (let i = 0; i < 4; i++) avatars.append(el("span", "skeleton skeleton-circle attendee-skeleton"));
     } else if (list.length === 0) {
-        title.textContent = "Attendees (0)";
-        avatars.append(el("p", "attendees-empty", "No one yet. Be the first!"));
+        title.textContent = t("Attendees (0)");
+        avatars.append(el("p", "attendees-empty", t("No one yet. Be the first!")));
     } else {
-        title.textContent = `Attendees (${list.length})`;
-        const shown = list.slice(0, MAX_AVATARS);
+        title.textContent = t("Attendees ({n})", { n: list.length });
+        // Friends first, then in the order they joined
+        const friendIds = new Set(friendsGoing(meet.id).map(person => person.uid));
+        const ordered = [...list].sort((a, b) => Number(friendIds.has(b.uid)) - Number(friendIds.has(a.uid)));
+        const shown = ordered.slice(0, MAX_AVATARS);
         loadProfiles(shown.map(person => person.uid));
         shown.forEach(person => {
             // Each attendee links to their profile; their picture shows once it has loaded
@@ -473,6 +602,7 @@ function renderDialog() {
             link.setAttribute("aria-label", name);
             const avatar = avatarElement({ name, photo: profile && profile.photo }, "attendee-avatar");
             if (currentUser && person.uid === currentUser.uid) avatar.classList.add("is-you");
+            if (friendIds.has(person.uid)) avatar.classList.add("is-friend");
             link.append(avatar);
             avatars.append(link);
         });
@@ -481,6 +611,14 @@ function renderDialog() {
         }
     }
 
+    const friendsLine = document.getElementById("friends-going");
+    const friends = friendsText(meet.id);
+    friendsLine.hidden = !friends;
+    friendsLine.replaceChildren(icon("users", 16), " ", friends);
+
+    calendarGoogle.href = googleCalendarUrl(meet, meetLink(meet.id));
+    reportMeetButton.hidden = isHost(meet);
+
     comments.show(meet);
 
     hostActions.hidden = !isHost(meet);
@@ -488,7 +626,7 @@ function renderDialog() {
     editMeetButton.disabled = saving;
     cancelKeepButton.disabled = saving;
     cancelYesButton.disabled = saving;
-    cancelYesButton.textContent = saving ? "Cancelling…" : "Yes, cancel meet";
+    cancelYesButton.textContent = saving ? t("Cancelling…") : t("Yes, cancel meet");
     updateJoinButton();
 }
 
@@ -515,23 +653,23 @@ function updateJoinButton() {
     joinButton.disabled = saving;
 
     if (!db) {
-        joinButton.textContent = "Joining unavailable";
+        joinButton.textContent = t("Joining unavailable");
         joinButton.disabled = true;
     } else if (!currentUser) {
-        joinButton.textContent = "Log in to join";
+        joinButton.textContent = t("Log in to join");
         joinButton.dataset.action = "login";
     } else if (attendeesFailed) {
-        joinButton.textContent = "Joining unavailable";
+        joinButton.textContent = t("Joining unavailable");
         joinButton.disabled = true;
     } else if (!attendees[openMeetId]) {
-        joinButton.textContent = "Loading…";
+        joinButton.textContent = t("Loading…");
         joinButton.disabled = true;
     } else if (hasJoined(openMeetId)) {
-        joinButton.textContent = "Leave this meet";
+        joinButton.textContent = t("Leave this meet");
         joinButton.dataset.action = "leave";
         joinButton.classList.add("is-leave");
     } else {
-        joinButton.textContent = "Join this meet";
+        joinButton.textContent = t("Join this meet");
         joinButton.dataset.action = "join";
     }
 }
@@ -555,16 +693,16 @@ joinButton.addEventListener("click", async () => {
     try {
         if (action === "join") {
             await setDoc(ref, { name: userName(), joinedAt: serverTimestamp() });
-            joinMessage.textContent = "You're in! See you there.";
+            joinMessage.textContent = t("You're in! See you there.");
             if (meet) notify(meet.createdBy, noteId, { type: "join", meetId, meetTitle: meet.title });
         } else if (action === "leave") {
             await deleteDoc(ref);
-            joinMessage.textContent = "You've left this meet.";
+            joinMessage.textContent = t("You've left this meet.");
             if (meet) unnotify(meet.createdBy, noteId);
         }
     } catch (error) {
         console.error(error);
-        joinMessage.textContent = "Couldn't save that. Please try again.";
+        joinMessage.textContent = t("Couldn't save that. Please try again.");
     } finally {
         saving = false;
         if (openMeetId === meetId) renderDialog();
@@ -583,7 +721,7 @@ function meetLink(meetId) {
 
 let shareTimer = null;
 
-function resetShare(text = "Share meet") {
+function resetShare(text = t("Share meet")) {
     clearTimeout(shareTimer);
     shareLabel.textContent = text;
     shareButton.classList.remove("is-done");
@@ -610,7 +748,40 @@ shareButton.addEventListener("click", async () => {
             if (error.name === "AbortError") return; // closed the share sheet
         }
     }
-    shareDone(await copyText(url) ? "Link copied!" : "Couldn't copy the link");
+    shareDone(await copyText(url) ? t("Link copied!") : t("Couldn't copy the link"));
+});
+
+// ---------- Add to calendar, report ----------
+
+const calendarButton = document.getElementById("calendar-btn");
+const calendarOptions = document.getElementById("calendar-options");
+const calendarGoogle = document.getElementById("calendar-google");
+const reportMeetButton = document.getElementById("report-meet-btn");
+
+function setCalendarOpen(open) {
+    calendarOptions.hidden = !open;
+    calendarButton.setAttribute("aria-expanded", String(open));
+}
+
+calendarButton.addEventListener("click", () => setCalendarOpen(calendarOptions.hidden));
+calendarGoogle.addEventListener("click", () => setCalendarOpen(false));
+document.getElementById("calendar-ics").addEventListener("click", () => {
+    const meet = meets.find(m => m.id === openMeetId);
+    if (meet) downloadIcs(meet, meetLink(meet.id));
+    setCalendarOpen(false);
+});
+
+reportMeetButton.addEventListener("click", () => {
+    const meet = meets.find(m => m.id === openMeetId);
+    if (!meet) return;
+    openReport({
+        kind: "meet",
+        meetId: meet.id,
+        targetUid: meet.createdBy || "",
+        targetText: [meet.title, meet.location, meet.description].filter(Boolean).join("\n"),
+        quote: meet.title,
+        user: currentUser
+    });
 });
 
 async function copyText(text) {
@@ -704,7 +875,7 @@ cancelYesButton.addEventListener("click", async () => {
     } catch (error) {
         console.error(error);
         showCancelConfirm(false);
-        joinMessage.textContent = "Couldn't cancel the meet. Please try again.";
+        joinMessage.textContent = t("Couldn't cancel the meet. Please try again.");
     } finally {
         saving = false;
         if (openMeetId) renderDialog();
@@ -720,6 +891,7 @@ dialog.addEventListener("close", () => {
     comments.hide();
     resetShare();
     cancelConfirm.hidden = true;  // start with the normal buttons next time
+    setCalendarOpen(false);
     hostButtons.hidden = false;
     mapShownFor = null; // redraw the map at the right size next time
 });
@@ -732,10 +904,10 @@ function setPhoto(dataUrl) {
     photoRemove.hidden = !dataUrl;
     if (dataUrl) {
         photoPreview.src = dataUrl;
-        photoPickerText.replaceChildren(icon("camera", 18), " Change photo");
+        photoPickerText.replaceChildren(icon("camera", 18), t(" Change photo"));
     } else {
         photoPreview.removeAttribute("src");
-        photoPickerText.replaceChildren(icon("camera", 18), " Add a photo");
+        photoPickerText.replaceChildren(icon("camera", 18), t(" Add a photo"));
         photoInput.value = "";
     }
 }
@@ -743,9 +915,9 @@ function setPhoto(dataUrl) {
 function setPlace(place) {
     pickedPlace = place;
     locationHint.classList.toggle("is-pinned", Boolean(place));
-    if (place && place.fromMap) locationHint.replaceChildren(icon("pin", 14), " Pinned on the map. You can change the name above.");
-    else if (place) locationHint.replaceChildren(icon("pin", 14), " Pinned: the meet will show a map.");
-    else locationHint.textContent = "Pick a suggestion, or a spot on the map, to show the place on a map.";
+    if (place && place.fromMap) locationHint.replaceChildren(icon("pin", 14), t(" Pinned on the map. You can change the name above."));
+    else if (place) locationHint.replaceChildren(icon("pin", 14), t(" Pinned: the meet will show a map."));
+    else locationHint.textContent = t("Pick a suggestion, or a spot on the map, to show the place on a map.");
     pinRemoveButton.hidden = !place;
     if (mapOpen) {
         if (place) picker.setPin(place.lat, place.lng, { pan: !place.fromMap }).catch(error => console.error(error));
@@ -791,9 +963,9 @@ async function setMapOpen(open) {
     spotRun++;
     pickMapBox.hidden = !open;
     mapPickButton.setAttribute("aria-expanded", String(open));
-    document.getElementById("map-pick-label").textContent = open ? "Hide map" : "Pick on map";
+    document.getElementById("map-pick-label").textContent = open ? t("Hide map") : t("Pick on map");
     if (!open) return;
-    mapHint(pickedPlace ? "Tap the map to move the pin." : "Tap the map to drop the pin. Tap again to move it.");
+    mapHint(pickedPlace ? t("Tap the map to move the pin.") : t("Tap the map to drop the pin. Tap again to move it."));
     try {
         if (pickedPlace) {
             await picker.show(pickedPlace.lat, pickedPlace.lng, 16);
@@ -826,7 +998,7 @@ async function pinSpot(lat, lng) {
     if (run !== spotRun) return; // tapped again, or the map was closed
 
     if (found && found.inIndonesia === false) {
-        mapHint("Meets have to be in Indonesia. Pick a spot in Indonesia.", true);
+        mapHint(t("Meets have to be in Indonesia. Pick a spot in Indonesia."), true);
         if (pickedPlace) picker.setPin(pickedPlace.lat, pickedPlace.lng);
         else picker.clearPin();
         return;
@@ -836,11 +1008,11 @@ async function pinSpot(lat, lng) {
     const typed = locationInput.value.trim();
     const ownName = typed && (!pickedPlace || typed !== pickedPlace.label);
     if (!ownName) {
-        const name = (found && found.label) || `Pinned spot (${lat.toFixed(5)}, ${lng.toFixed(5)})`;
+        const name = (found && found.label) || t("Pinned spot ({lat}, {lng})", { lat: lat.toFixed(5), lng: lng.toFixed(5) });
         locationInput.value = name.slice(0, 100);
     }
     setPlace({ label: locationInput.value.trim(), lat, lng, fromMap: true });
-    mapHint("Pinned. Tap the map again to move it.");
+    mapHint(t("Pinned. Tap the map again to move it."));
 }
 
 pinRemoveButton.addEventListener("click", () => {
@@ -876,21 +1048,35 @@ function openMeetForm(meet = null) {
         // A meet that has already started keeps its time unless the host picks a new one
         f.startsAt.min = meet.startsAt < now ? "" : toLocalInputValue(now);
         setPhoto(meet.photo);
-        document.getElementById("createTitle").textContent = "Edit meet";
-        createSubmit.textContent = "Save changes";
+        document.getElementById("createTitle").textContent = t("Edit meet");
+        createSubmit.textContent = t("Save changes");
     } else {
         f.startsAt.min = toLocalInputValue(now);
         setPlace(null);
         setPhoto(null);
-        document.getElementById("createTitle").textContent = "Create a meet";
-        createSubmit.textContent = "Create meet";
+        document.getElementById("createTitle").textContent = t("Create a meet");
+        createSubmit.textContent = t("Create meet");
     }
 
     createDialog.showModal();
 }
 
-function openCreateForm() {
-    openMeetForm(null);
+// New meets need a confirmed e-mail (verify.js): asked before the form opens
+async function openCreateForm() {
+    if (!currentUser) {
+        window.location.href = "login.html";
+        return;
+    }
+    if (await ensureVerified(currentUser, t("To keep spam off NGEBUT, confirm your e-mail before creating a meet."))) {
+        openMeetForm(null);
+    }
+}
+
+// "You can create another one on Tue 14:30"
+function limitText(error) {
+    const when = error.waitUntil.toLocaleString(locale, { weekday: "short", hour: "numeric", minute: "2-digit" });
+    return t("You've created {n} meets in the last 24 hours, the most allowed. You can create another one on {when}.",
+        { n: MAX_MEETS_PER_DAY, when });
 }
 
 function showCreateError(text) {
@@ -904,7 +1090,7 @@ photoInput.addEventListener("change", async () => {
     photoBusy = true;
     createSubmit.disabled = true;
     createMessage.textContent = "";
-    photoPickerText.textContent = "Preparing photo…";
+    photoPickerText.textContent = t("Preparing photo…");
     try {
         setPhoto(await resizePhoto(file));
         photoChanged = true;
@@ -912,8 +1098,8 @@ photoInput.addEventListener("change", async () => {
         console.error(error);
         setPhoto(pendingPhoto); // keep the photo that was there before
         showCreateError(error.message === "not-an-image"
-            ? "That file isn't a picture. Pick a JPG or PNG photo."
-            : "Couldn't use that photo. Try a different one.");
+            ? t("That file isn't a picture. Pick a JPG or PNG photo.")
+            : t("Couldn't use that photo. Try a different one."));
     } finally {
         photoBusy = false;
         createSubmit.disabled = false;
@@ -959,11 +1145,11 @@ createForm.addEventListener("submit", async e => {
     const meet = editingMeet;
     const timeUnchanged = Boolean(meet) && f.startsAt.value === toLocalInputValue(meet.startsAt);
 
-    if (!title || !location) return showCreateError("Fill in the name and the location.");
-    if (!MEET_TYPES.includes(type)) return showCreateError("Pick a type of meet.");
-    if (isNaN(startsAt.getTime())) return showCreateError("Pick a date and time.");
-    if (!timeUnchanged && startsAt <= new Date()) return showCreateError("The date and time must be in the future.");
-    if (startsAt > new Date(Date.now() + 365 * 24 * 3600 * 1000)) return showCreateError("Meets can be at most a year ahead.");
+    if (!title || !location) return showCreateError(t("Fill in the name and the location."));
+    if (!MEET_TYPES.includes(type)) return showCreateError(t("Pick a type of meet."));
+    if (isNaN(startsAt.getTime())) return showCreateError(t("Pick a date and time."));
+    if (!timeUnchanged && startsAt <= new Date()) return showCreateError(t("The date and time must be in the future."));
+    if (startsAt > new Date(Date.now() + 365 * 24 * 3600 * 1000)) return showCreateError(t("Meets can be at most a year ahead."));
 
     createSubmit.disabled = true;
     createMessage.textContent = "";
@@ -991,7 +1177,7 @@ createForm.addEventListener("submit", async e => {
             if (meets.some(m => m.id === meet.id)) openMeet(meet.id);
         } catch (error) {
             console.error(error);
-            showCreateError("Couldn't save your changes. Please try again.");
+            showCreateError(t("Couldn't save your changes. Please try again."));
         } finally {
             createSubmit.disabled = false;
         }
@@ -1019,6 +1205,7 @@ createForm.addEventListener("submit", async e => {
         if (pendingPhoto) meetData.photo = pendingPhoto;
 
         const batch = writeBatch(db);
+        await countNewMeet(batch, currentUser.uid, meetRef.id); // at most 5 a day (limits.js)
         batch.set(meetRef, meetData);
         batch.set(doc(db, "meets", meetRef.id, "attendees", currentUser.uid), {
             name: userName(),
@@ -1028,8 +1215,14 @@ createForm.addEventListener("submit", async e => {
         createDialog.close();
         if (meets.some(m => m.id === meetRef.id)) openMeet(meetRef.id);
     } catch (error) {
-        console.error(error);
-        showCreateError("Couldn't create the meet. Please try again.");
+        if (error instanceof LimitError) {
+            showCreateError(limitText(error));
+        } else {
+            console.error(error);
+            showCreateError(error.code === "permission-denied" && !currentUser.emailVerified
+                ? t("Confirm your e-mail first: close this and click Create a meet again.")
+                : t("Couldn't create the meet. Please try again."));
+        }
     } finally {
         createSubmit.disabled = false;
     }
@@ -1128,7 +1321,8 @@ if (db) {
     startListening();
     onAuthStateChanged(auth, user => {
         currentUser = user;
-        createButton.textContent = user ? "+ Create a meet" : "Log in to create a meet";
+        listenToFollowing(user);
+        createButton.textContent = user ? t("+ Create a meet") : t("Log in to create a meet");
         updateAllCards();
         if (openMeetId) renderDialog();
         comments.render();

@@ -9,3 +9,8 @@ export const firebaseConfig = {
     appId: "1:257120639011:web:e34404735dd9a6a4bd3996",
     measurementId: "G-ZTW4TWH85R"
 };
+
+// App Check (optional): proves requests come from this website, not from a script.
+// Paste your reCAPTCHA v3 *site* key here (Firebase console > App Check > Apps > Register).
+// Empty = App Check is off. Turn on "Enforce" in the console only after this is live.
+export const appCheckSiteKey = "";

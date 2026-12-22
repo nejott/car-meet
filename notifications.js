@@ -25,6 +25,7 @@ import { auth, db } from "./firebase-init.js";
 import { el, avatarElement, profileUrl, skeletonRows } from "./shared.js";
 import { getProfile } from "./profiles.js";
 import { icon } from "./icons.js";
+import { t, locale } from "./i18n.js";
 
 const MAX_SHOWN = 30;
 
@@ -71,11 +72,11 @@ export async function unnotify(toUid, id) {
 // "Just now", "5m", "3h", "2d", then the date
 export function timeAgo(date) {
     const seconds = (Date.now() - date.getTime()) / 1000;
-    if (seconds < 60) return "Just now";
-    if (seconds < 3600) return Math.floor(seconds / 60) + "m";
-    if (seconds < 86400) return Math.floor(seconds / 3600) + "h";
-    if (seconds < 7 * 86400) return Math.floor(seconds / 86400) + "d";
-    return date.toLocaleDateString(undefined, { day: "numeric", month: "short" });
+    if (seconds < 60) return t("Just now");
+    if (seconds < 3600) return t("{n}m", { n: Math.floor(seconds / 60) });
+    if (seconds < 86400) return t("{n}h", { n: Math.floor(seconds / 3600) });
+    if (seconds < 7 * 86400) return t("{n}d", { n: Math.floor(seconds / 86400) });
+    return date.toLocaleDateString(locale, { day: "numeric", month: "short" });
 }
 
 function meetHref(meetId) {
@@ -93,18 +94,18 @@ export function setupNotifications({ button, panel, badge }) {
         const unread = Array.isArray(items) ? items.filter(n => !n.read).length : 0;
         badge.textContent = unread > 9 ? "9+" : String(unread);
         badge.hidden = unread === 0;
-        button.setAttribute("aria-label", unread ? `Notifications (${unread} new)` : "Notifications");
+        button.setAttribute("aria-label", unread ? t("Notifications ({n} new)", { n: unread }) : t("Notifications"));
     }
 
     function sentence(n) {
         const name = el("strong", "", n.fromName);
-        const meet = el("strong", "", n.meetTitle || "a meet");
+        const meet = el("strong", "", n.meetTitle || t("a meet"));
         switch (n.type) {
-            case "follow": return [name, " started following you."];
-            case "join": return [name, " is going to ", meet, "."];
-            case "comment": return [name, " commented on ", meet, ":"];
-            case "cancel": return [name, " cancelled ", meet, "."];
-            default: return [name, " sent you a notification."];
+            case "follow": return [name, t(" started following you.")];
+            case "join": return [name, t(" is going to "), meet, "."];
+            case "comment": return [name, t(" commented on "), meet, ":"];
+            case "cancel": return [name, t(" cancelled "), meet, "."];
+            default: return [name, t(" sent you a notification.")];
         }
     }
 
@@ -127,7 +128,7 @@ export function setupNotifications({ button, panel, badge }) {
         item.append(avatar, text);
         if (fresh.has(n.id)) {
             const dot = el("span", "notif-dot");
-            dot.setAttribute("aria-label", "New");
+            dot.setAttribute("aria-label", t("New"));
             item.append(dot);
         }
         return item;
@@ -139,13 +140,13 @@ export function setupNotifications({ button, panel, badge }) {
             return;
         }
         if (items === "error") {
-            list.replaceChildren(el("p", "friends-status", "Couldn't load your notifications right now."));
+            list.replaceChildren(el("p", "friends-status", t("Couldn't load your notifications right now.")));
             return;
         }
         if (items.length === 0) {
             const empty = el("div", "notif-empty");
-            empty.append(icon("bell", 28), el("p", "", "No notifications yet."),
-                el("p", "notif-empty-help", "New followers, people joining your meets and comments on them show up here."));
+            empty.append(icon("bell", 28), el("p", "", t("No notifications yet.")),
+                el("p", "notif-empty-help", t("New followers, people joining your meets and comments on them show up here.")));
             list.replaceChildren(empty);
             return;
         }

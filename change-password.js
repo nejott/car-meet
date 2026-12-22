@@ -7,6 +7,7 @@ import {
 } from "https://www.gstatic.com/firebasejs/13.5.1/firebase-auth.js";
 import { auth } from "./firebase-init.js";
 import { friendlyError } from "./auth.js";
+import { t } from "./i18n.js";
 
 const form = document.getElementById("password-form");
 const button = form.querySelector('button[type="submit"]');
@@ -24,9 +25,9 @@ form.addEventListener("submit", async e => {
     const next = document.getElementById("new-password").value;
     const repeat = document.getElementById("confirm-password").value;
 
-    if (!current) return showMessage("Enter your current password.", true);
-    if (next.length < 6) return showMessage("New password must be at least 6 characters.", true);
-    if (next !== repeat) return showMessage("The new passwords don't match.", true);
+    if (!current) return showMessage(t("Enter your current password."), true);
+    if (next.length < 6) return showMessage(t("New password must be at least 6 characters."), true);
+    if (next !== repeat) return showMessage(t("The new passwords don't match."), true);
 
     button.disabled = true;
     showMessage("");
@@ -35,11 +36,11 @@ form.addEventListener("submit", async e => {
         await reauthenticateWithCredential(user, EmailAuthProvider.credential(user.email, current));
         await updatePassword(user, next);
         form.reset();
-        showMessage("Password changed.");
+        showMessage(t("Password changed."));
     } catch (error) {
         console.error(error);
         const wrongPassword = ["auth/invalid-credential", "auth/wrong-password"].includes(error.code);
-        showMessage(wrongPassword ? "Your current password is wrong." : friendlyError(error), true);
+        showMessage(wrongPassword ? t("Your current password is wrong.") : friendlyError(error), true);
     } finally {
         button.disabled = false;
     }

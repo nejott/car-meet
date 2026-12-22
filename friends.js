@@ -3,6 +3,7 @@
 import { el, avatarElement, profileUrl, skeletonRows } from "./shared.js";
 import { getProfile } from "./profiles.js";
 import { listFollows, searchMembers, followButton } from "./follows.js";
+import { t } from "./i18n.js";
 
 const SEARCH_MIN_CHARS = 2;
 
@@ -46,7 +47,7 @@ export function setupFriendsPanel({ button, panel, getUser }) {
                 setCounts();
             }));
         } else if (user) {
-            row.append(el("span", "friends-you", "You"));
+            row.append(el("span", "friends-you", t("You")));
         }
         return row;
     }
@@ -71,9 +72,9 @@ export function setupFriendsPanel({ button, panel, getUser }) {
         });
         if (!followingIds) return;
         if (tab === "following") {
-            showPeople([...followingIds], "You're not following anyone yet. Search for members above, or tap Follow on someone's profile.");
+            showPeople([...followingIds], t("You're not following anyone yet. Search for members above, or tap Follow on someone's profile."));
         } else {
-            showPeople([...followerIds], "No one follows you yet.");
+            showPeople([...followerIds], t("No one follows you yet."));
         }
     }
 
@@ -94,7 +95,7 @@ export function setupFriendsPanel({ button, panel, getUser }) {
             if (!searchInput.value.trim()) showTab();
         } catch (error) {
             console.error(error);
-            status("Couldn't load your friends right now. Try again in a moment.");
+            status(t("Couldn't load your friends right now. Try again in a moment."));
         }
     }
 
@@ -107,7 +108,7 @@ export function setupFriendsPanel({ button, panel, getUser }) {
             return;
         }
         if (text.length < SEARCH_MIN_CHARS) {
-            status("Keep typing…");
+            status(t("Keep typing…"));
             return;
         }
         list.replaceChildren(...skeletonRows(2));
@@ -115,11 +116,11 @@ export function setupFriendsPanel({ button, panel, getUser }) {
             const people = await searchMembers(text);
             if (run !== searchRun) return; // a newer search has started
             if (!followingIds) await load();
-            if (people.length === 0) status(`No members found starting with "${text}".`);
+            if (people.length === 0) status(t("No members found starting with \"{text}\".", { text }));
             else list.replaceChildren(...people.map(personRow));
         } catch (error) {
             console.error(error);
-            if (run === searchRun) status("Couldn't search right now. Try again in a moment.");
+            if (run === searchRun) status(t("Couldn't search right now. Try again in a moment."));
         }
     }
 

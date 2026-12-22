@@ -1,5 +1,6 @@
 // Accounts with Firebase Authentication (email + password).
 // Loaded as a module by every page: runs the login page forms and the nav bar's profile menu.
+import { t, lang, translatePage, setupLangButtons } from "./i18n.js"; // first: translates the page
 import {
     onAuthStateChanged,
     signInWithEmailAndPassword,
@@ -14,28 +15,29 @@ import { ensureOwnProfile } from "./profiles.js";
 import { setupFriendsPanel } from "./friends.js";
 import { setupNotifications } from "./notifications.js";
 import { iconHtml } from "./icons.js";
+import { sendVerification } from "./verify.js";
 
 // ---------- Messages ----------
 
 const errorMessages = {
-    "auth/invalid-credential": "Wrong e-mail or password.",
-    "auth/wrong-password": "Wrong e-mail or password.",
-    "auth/user-not-found": "Wrong e-mail or password.",
-    "auth/invalid-email": "That e-mail address doesn't look right.",
-    "auth/missing-email": "Enter your e-mail address first.",
-    "auth/missing-password": "Enter your password.",
-    "auth/email-already-in-use": "An account with this e-mail already exists. Try logging in.",
-    "auth/weak-password": "Password must be at least 6 characters.",
-    "auth/user-disabled": "This account has been disabled.",
-    "auth/too-many-requests": "Too many attempts. Wait a few minutes and try again.",
-    "auth/network-request-failed": "No connection. Check your internet and try again.",
-    "auth/operation-not-allowed": "E-mail sign-in isn't turned on in Firebase yet.",
-    "auth/unauthorized-domain": "This website's address isn't allowed in Firebase yet.",
-    "auth/requires-recent-login": "For your security, log out and log back in, then try again."
+    "auth/invalid-credential": t("Wrong e-mail or password."),
+    "auth/wrong-password": t("Wrong e-mail or password."),
+    "auth/user-not-found": t("Wrong e-mail or password."),
+    "auth/invalid-email": t("That e-mail address doesn't look right."),
+    "auth/missing-email": t("Enter your e-mail address first."),
+    "auth/missing-password": t("Enter your password."),
+    "auth/email-already-in-use": t("An account with this e-mail already exists. Try logging in."),
+    "auth/weak-password": t("Password must be at least 6 characters."),
+    "auth/user-disabled": t("This account has been disabled."),
+    "auth/too-many-requests": t("Too many attempts. Wait a few minutes and try again."),
+    "auth/network-request-failed": t("No connection. Check your internet and try again."),
+    "auth/operation-not-allowed": t("E-mail sign-in isn't turned on in Firebase yet."),
+    "auth/unauthorized-domain": t("This website's address isn't allowed in Firebase yet."),
+    "auth/requires-recent-login": t("For your security, log out and log back in, then try again.")
 };
 
 export function friendlyError(error) {
-    return errorMessages[error.code] || "Something went wrong. Please try again.";
+    return errorMessages[error.code] || t("Something went wrong. Please try again.");
 }
 
 function showMessage(form, text, isError = false) {
@@ -59,6 +61,9 @@ async function runWithButton(form, work) {
     }
 }
 
+// Firebase's own e-mails (confirm your e-mail, reset password) in the site's language
+if (auth) auth.languageCode = lang;
+
 // ---------- Theme ----------
 // Only signed-in members can use light mode (theme.js); tell it who's signed in, on every page.
 if (auth && window.ngebutTheme) {
@@ -75,7 +80,7 @@ if (loginForm && registerForm) {
         [loginForm, registerForm].forEach(form => {
             form.addEventListener("submit", e => {
                 e.preventDefault();
-                showMessage(form, "Firebase isn't set up yet: add your project's settings to firebase-config.js.", true);
+                showMessage(form, t("Firebase isn't set up yet: add your project's settings to firebase-config.js."), true);
             });
         });
     } else {
@@ -111,6 +116,11 @@ if (loginForm && registerForm) {
                 } catch (error) {
                     console.error(error); // made later, when the nav loads
                 }
+                try {
+                    await sendVerification(user); // needed before creating meets or commenting (verify.js)
+                } catch (error) {
+                    console.error(error); // can be sent again later
+                }
                 window.location.href = "index.html";
             }).finally(() => { busy = false; });
         });
@@ -121,12 +131,12 @@ if (loginForm && registerForm) {
                 e.preventDefault();
                 const email = document.getElementById("login-email").value.trim();
                 if (!email) {
-                    showMessage(loginForm, "Type your e-mail above, then click \"Forgot password?\" again.", true);
+                    showMessage(loginForm, t("Type your e-mail above, then click \"Forgot password?\" again."), true);
                     return;
                 }
                 try {
                     await sendPasswordResetEmail(auth, email);
-                    showMessage(loginForm, "If that e-mail has an account, a reset link is on its way.");
+                    showMessage(loginForm, t("If that e-mail has an account, a reset link is on its way."));
                 } catch (error) {
                     console.error(error);
                     showMessage(loginForm, friendlyError(error), true);
@@ -148,6 +158,7 @@ const NAV_HTML = `
     </form>
     <div class="nav-right">
     <button type="button" class="nav-icon-btn nav-search-open" id="nav-search-open" aria-label="Search meets" title="Search meets">${iconHtml("search", 20)}</button>
+    <button type="button" class="lang-btn" id="nav-lang" data-lang-toggle hidden>ID</button>
     <a href="login.html" class="login-btn" id="nav-login" hidden>Login</a>
     <div class="nav-user" id="nav-user" hidden>
         <a href="my-meets.html" class="nav-link" id="nav-my-meets">My meets</a>
@@ -193,6 +204,9 @@ const NAV_HTML = `
             <button type="button" class="dropdown-item dropdown-theme" role="switch" aria-checked="true" data-theme-toggle>
                 ${iconHtml("moon", 18)} Dark mode <span class="switch" aria-hidden="true"></span>
             </button>
+            <button type="button" class="dropdown-item" data-lang-toggle>
+                ${iconHtml("globe", 18)} Language <span class="dropdown-lang-value"></span>
+            </button>
             <button type="button" class="dropdown-item dropdown-logout" id="logout-btn">${iconHtml("logout", 18)} Log out</button>
         </div>
         </div>
@@ -212,6 +226,7 @@ export async function logOut() {
 export function refreshNav(user, profile) {
     if (!navbar) return;
     document.getElementById("nav-login").hidden = Boolean(user);
+    document.getElementById("nav-lang").hidden = Boolean(user); // signed in: it's in the profile menu
     document.getElementById("nav-user").hidden = !user;
     if (!user) return;
     const name = (profile && profile.name) || user.displayName || "Member";
@@ -223,6 +238,8 @@ export function refreshNav(user, profile) {
 
 if (navbar) {
     navbar.innerHTML = NAV_HTML;
+    translatePage(navbar);
+    setupLangButtons(navbar);
     if (window.ngebutTheme) window.ngebutTheme.apply(window.ngebutTheme.current()); // set the menu's dark mode switch
 
     // Mark the page we're on in the menu
@@ -315,5 +332,12 @@ if (navbar) {
         });
     } else {
         document.getElementById("nav-login").hidden = false;
+        document.getElementById("nav-lang").hidden = false;
     }
+}
+
+// ---------- Installable app ----------
+// sw.js lets phones install NGEBUT and opens saved pages without a connection.
+if ("serviceWorker" in navigator && window.isSecureContext) {
+    navigator.serviceWorker.register("sw.js").catch(error => console.error(error));
 }

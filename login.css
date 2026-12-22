@@ -458,3 +458,27 @@ p a:hover::after {
         font-size: 14px;
     }
 }
+
+/* Language switch (i18n.js) */
+.lang-btn {
+    padding: 6px 8px;
+    border: 1px solid rgba(var(--secondary-rgb), 0.2);
+    border-radius: 6px;
+    background: none;
+    color: rgba(var(--secondary-rgb), 0.8);
+    font: inherit;
+    font-size: 12px;
+    font-weight: 700;
+    letter-spacing: 0.5px;
+    cursor: pointer;
+}
+
+.lang-btn:hover {
+    border-color: var(--accent);
+    color: var(--accent);
+}
+
+/* Bahasa Indonesia: hidden until translated (theme.js, i18n.js) */
+.lang-pending body {
+    visibility: hidden;
+}

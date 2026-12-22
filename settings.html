@@ -4,6 +4,25 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>NGEBUT - Settings</title>
+    <meta name="description" content="Find and join car meets across Indonesia, or host your own.">
+    <meta name="theme-color" content="#0A1428">
+    <!-- Link previews (WhatsApp, Instagram, X, ...) -->
+    <meta property="og:type" content="website">
+    <meta property="og:site_name" content="NGEBUT">
+    <meta property="og:title" content="NGEBUT - Car meets in Indonesia">
+    <meta property="og:description" content="Find a meet near you, see who's going, and join in. Or host your own.">
+    <meta property="og:url" content="https://nejott.github.io/car-meet/">
+    <meta property="og:image" content="https://nejott.github.io/car-meet/og-image.png">
+    <meta property="og:image:width" content="1200">
+    <meta property="og:image:height" content="630">
+    <meta property="og:image:alt" content="NGEBUT: car meets across Indonesia">
+    <meta name="twitter:card" content="summary_large_image">
+    <!-- Installable app (manifest.webmanifest, sw.js) -->
+    <link rel="manifest" href="manifest.webmanifest">
+    <link rel="icon" href="icons/favicon-48.png" type="image/png" sizes="48x48">
+    <link rel="icon" href="icons/icon-192.png" type="image/png" sizes="192x192">
+    <link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
+    <meta name="apple-mobile-web-app-title" content="NGEBUT">
     <script src="theme.js"></script>
     <link rel="stylesheet" href="home-page.css">
 </head>
@@ -14,6 +33,16 @@
         <section class="home-content page-narrow">
             <h1 class="home-title">Settings</h1>
             <p class="settings-help" id="settings-email"></p>
+
+            <!-- Shown until the e-mail is confirmed (settings.js, verify.js) -->
+            <div class="verify-note" id="verify-note" hidden>
+                <p><strong>Your e-mail isn't confirmed yet.</strong> Confirm it to create meets and write comments.</p>
+                <div class="verify-note-buttons">
+                    <button type="button" class="secondary-btn" id="verify-send">Send the link</button>
+                    <button type="button" class="link-btn" id="verify-check">I've clicked it</button>
+                </div>
+                <p class="verify-note-message" id="verify-message" role="status" aria-live="polite"></p>
+            </div>
 
             <div class="settings-list">
                 <a href="change-password.html" class="settings-row">

@@ -7,6 +7,7 @@
 import { el } from "./shared.js";
 import { icon } from "./icons.js";
 import { attachPlaceSearch, placeName } from "./places.js";
+import { t } from "./i18n.js";
 
 const FORECAST_URL = "https://api.open-meteo.com/v1/forecast";
 const SAVED_PLACE = "ngebut-weather-place";
@@ -45,8 +46,8 @@ const CODES = {
 };
 
 function describe(code, isDay) {
-    const [dayIcon, nightIcon, text] = CODES[code] || ["🌡️", "🌡️", "Unknown"];
-    return { icon: isDay === 0 ? nightIcon : dayIcon, text };
+    const [dayIcon, nightIcon, text] = CODES[code] || ["🌡️", "🌡️", t("Unknown")];
+    return { icon: isDay === 0 ? nightIcon : dayIcon, text: t(text) };
 }
 
 // Always °C and km/h (Open-Meteo's defaults), whatever language the browser is set to
@@ -145,7 +146,7 @@ function showSkeleton() {
     const hours = el("div", "weather-hours");
     hours.setAttribute("aria-hidden", "true");
     for (let i = 0; i < HOURS_SHOWN; i++) hours.append(el("span", "skeleton weather-skeleton-hour"));
-    body.replaceChildren(hero, el("h3", "weather-heading", "Next 12 hours"), hours);
+    body.replaceChildren(hero, el("h3", "weather-heading", t("Next 12 hours")), hours);
 }
 
 function renderForecast(data) {
@@ -162,8 +163,12 @@ function renderForecast(data) {
         el("span", "weather-now-temp", temp(now.temperature_2m) + "C"),
         el("span", "weather-now-desc", current.text),
         el("span", "weather-now-meta",
-            `Feels like ${temp(now.apparent_temperature)} · Humidity ${now.relative_humidity_2m}% · `
-            + `Wind ${Math.round(now.wind_speed_10m)} ${units.wind_speed_10m || "km/h"}`)
+            t("Feels like {temp} · Humidity {humidity}% · Wind {wind} {unit}", {
+                temp: temp(now.apparent_temperature),
+                humidity: now.relative_humidity_2m,
+                wind: Math.round(now.wind_speed_10m),
+                unit: units.wind_speed_10m || "km/h"
+            }))
     );
     hero.append(heroIcon, heroText);
 
@@ -180,7 +185,7 @@ function renderForecast(data) {
         hour.title = look.text;
         const rain = hourly.precipitation_probability[i];
         hour.append(
-            el("span", "weather-hour-time", n === 0 ? "Now" : time.slice(11, 16)),
+            el("span", "weather-hour-time", n === 0 ? t("Now") : time.slice(11, 16)),
             el("span", "weather-hour-icon", look.icon),
             el("span", "weather-hour-temp", temp(hourly.temperature_2m[i])),
             rainLabel(rain)
@@ -190,21 +195,21 @@ function renderForecast(data) {
 
     body.replaceChildren(
         hero,
-        el("h3", "weather-heading", "Next 12 hours"),
+        el("h3", "weather-heading", t("Next 12 hours")),
         hours
     );
 }
 
 async function showPlace(newPlace) {
     place = newPlace;
-    setPlaceLabel(place.label || "Your location", place.mine);
+    setPlaceLabel(place.label || t("Your location"), place.mine);
     showSkeleton();
     try {
         const data = await getForecast(place.lat, place.lng);
         if (place === newPlace) renderForecast(data);
     } catch (error) {
         console.error(error);
-        if (place === newPlace) showStatus("Couldn't load the forecast right now. Try again in a moment.", true);
+        if (place === newPlace) showStatus(t("Couldn't load the forecast right now. Try again in a moment."), true);
     }
 }
 
@@ -212,14 +217,14 @@ async function useMyLocation() {
     if (busy) return;
     busy = true;
     locateButton.disabled = true;
-    setPlaceLabel("Finding your location…", true);
-    showStatus("Your browser may ask if NGEBUT can use your location. It's only used to get the forecast.");
+    setPlaceLabel(t("Finding your location…"), true);
+    showStatus(t("Your browser may ask if NGEBUT can use your location. It's only used to get the forecast."));
     try {
         const { lat, lng } = await locate();
         const mine = { lat, lng, label: "", mine: true };
         const shown = showPlace(mine);
         // Look up the area's name while the forecast loads
-        mine.label = await placeName(lat, lng).catch(() => "") || "Your location";
+        mine.label = await placeName(lat, lng).catch(() => "") || t("Your location");
         if (place === mine) {
             setPlaceLabel(mine.label, true);
             savePlace({ lat: Number(lat.toFixed(2)), lng: Number(lng.toFixed(2)), label: mine.label, mine: true });
@@ -228,14 +233,13 @@ async function useMyLocation() {
     } catch (error) {
         if (error.code !== 1) console.error(error); // 1: the visitor said no, which is fine
         if (place) setPlaceLabel(place.label, place.mine);
-        else setPlaceLabel("No location yet", false);
+        else setPlaceLabel(t("No location yet"), false);
         if (error.code === 1) {
-            showStatus("Location access is blocked. Allow it in your browser's site settings, "
-                + "or search for a city below.", true);
+            showStatus(t("Location access is blocked. Allow it in your browser's site settings, or search for a city below."), true);
         } else if (error.code === "unsupported") {
-            showStatus("This browser can't share your location. Search for a city below instead.", true);
+            showStatus(t("This browser can't share your location. Search for a city below instead."), true);
         } else {
-            showStatus("Couldn't find your location. Try again, or search for a city below.", true);
+            showStatus(t("Couldn't find your location. Try again, or search for a city below."), true);
         }
     } finally {
         busy = false;

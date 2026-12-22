@@ -29,7 +29,9 @@ document.querySelectorAll('.toggle-password').forEach(toggle => {
     toggle.addEventListener('click', function () {
         const show = passwordField.type === 'password';
         passwordField.type = show ? 'text' : 'password';
-        toggle.textContent = show ? 'Hide' : 'Show';
-        toggle.setAttribute('aria-label', show ? 'Hide password' : 'Show password');
+        // window.ngebutT translates (i18n.js); it's there once the page has loaded
+        const t = window.ngebutT || (text => text);
+        toggle.textContent = t(show ? 'Hide' : 'Show');
+        toggle.setAttribute('aria-label', t(show ? 'Hide password' : 'Show password'));
     });
 });
